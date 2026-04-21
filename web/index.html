@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="EduApp - Học trực tuyến">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="EduApp">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png"/>
+  <title>EduApp</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Agora PHẢI load trước flutter -->
+  <script src="https://download.agora.io/sdk/release/iris-web-rtc_n450_w4220_0.8.6.js"></script>
+
+  <!-- Chart.js + JSZip PHẢI load trước PptxViewJS (synchronous) -->
+  <script src="https://cdn.jsdelivr.net/npm/[email protected]/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/[email protected]/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pptxviewjs/dist/PptxViewJS.min.js"></script>
+
+  <script type="module">
+    // ── PDF.js ────────────────────────────────────────────────
+    import * as pdfjsLib from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.min.mjs';
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.mjs';
+
+    window._pdfDocs   = {};
+    window._pdfScales = {};
+
+    window.pdfLoad = async function(id, url) {
+      try {
+        if (window._pdfDocs[id]) window._pdfDocs[id].destroy();
+        const doc = await pdfjsLib.getDocument({ url, withCredentials: false }).promise;
+        window._pdfDocs[id] = doc;
+        return doc.numPages;
+      } catch(e) { console.error('[pdfjs] load', e); return -1; }
+    };
+
+    window.pdfRenderPage = async function(id, pageNum, canvasId) {
+      const doc = window._pdfDocs[id];
+      if (!doc) return false;
+      // Retry 20 lần nếu canvas chưa mount
+      let canvas = document.getElementById(canvasId);
+      for (let i = 0; i < 20 && !canvas; i++) {
+        await new Promise(r => setTimeout(r, 100));
+        canvas = document.getElementById(canvasId);
+      }
+      if (!canvas) return false;
+      try {
+        const page   = await doc.getPage(pageNum);
+        const parent = canvas.parentElement;
+        const W = parent ? parent.clientWidth  : 800;
+        const H = parent ? parent.clientHeight : 600;
+        const userScale = window._pdfScales[id] || 1.0;
+        const vp0 = page.getViewport({ scale: 1 });
+        const fit = Math.min(W / vp0.width, H / vp0.height);
+        const vp  = page.getViewport({ scale: fit * userScale });
+        canvas.width  = vp.width;
+        canvas.height = vp.height;
+        canvas.style.display = 'block';
+        canvas.style.margin  = 'auto';
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        return true;
+      } catch(e) { console.error('[pdfjs] render', e); return false; }
+    };
+
+    window.pdfSetScale = function(id, scale) { window._pdfScales[id] = scale; };
+
+    window.pdfUnload = function(id) {
+      if (window._pdfDocs[id]) { window._pdfDocs[id].destroy(); delete window._pdfDocs[id]; }
+      delete window._pdfScales[id];
+    };
+
+    // ── PptxViewJS ────────────────────────────────────────────
+    window._pptxViewers = {};
+
+    window.pptxLoad = async function(id, arrayBuffer) {
+      try {
+        // Chờ PptxViewJS sẵn sàng (load synchronous nên thường ok ngay)
+        for (let i = 0; i < 30 && typeof PptxViewJS === 'undefined'; i++)
+          await new Promise(r => setTimeout(r, 100));
+        if (typeof PptxViewJS === 'undefined') {
+          console.error('[pptx] PptxViewJS not loaded'); return -1;
+        }
+
+        // Chờ canvas mount vào DOM (HtmlElementView cần thời gian)
+        const canvasId = 'pptx_canvas_' + id;
+        let canvas = document.getElementById(canvasId);
+        for (let i = 0; i < 50 && !canvas; i++) {
+          await new Promise(r => setTimeout(r, 100));
+          canvas = document.getElementById(canvasId);
+        }
+        if (!canvas) { console.error('[pptx] canvas not found:', canvasId); return -1; }
+
+        // Đảm bảo canvas có kích thước hợp lệ
+        const parent = canvas.parentElement;
+        if (parent && canvas.width === 0) {
+          canvas.width  = parent.clientWidth  || 1280;
+          canvas.height = parent.clientHeight || 720;
+        }
+
+        const viewer = new PptxViewJS.PPTXViewer({ canvas });
+        window._pptxViewers[id] = viewer;
+        await viewer.loadFile(arrayBuffer);
+        await viewer.render(canvas);
+        return viewer.slideCount || 1;
+      } catch(e) { console.error('[pptx] load error', e); return -1; }
+    };
+
+    window.pptxGoTo = async function(id, slideIndex) {
+      const viewer = window._pptxViewers[id];
+      if (!viewer) return false;
+      const canvas = document.getElementById('pptx_canvas_' + id);
+      if (!canvas) return false;
+      try { await viewer.renderSlide(slideIndex, canvas); return true; }
+      catch(e) { console.error('[pptx] goTo', e); return false; }
+    };
+
+    window.pptxUnload = function(id) { delete window._pptxViewers[id]; };
+  </script>
+</head>
+<body>
+<script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

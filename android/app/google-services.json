@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "134416848551",
+    "project_id": "hoctructuyen-b340a",
+    "storage_bucket": "hoctructuyen-b340a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:134416848551:android:51b85653ac14a5ad216d82",
+        "android_client_info": {
+          "package_name": "com.example.hoctructuyen"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBw7dvOKxRC0Vgpy1LqCrgti2QZrq4OI14"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
