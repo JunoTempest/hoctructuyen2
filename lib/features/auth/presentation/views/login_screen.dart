@@ -1,4 +1,3 @@
-// lib/features/auth/presentation/views/login_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,7 +17,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey   = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
   final _passCtrl  = TextEditingController();
-  bool _obscure    = true;
+  bool _obscure    = true; //ẩn hiện mk
 
   @override
   void dispose() {
@@ -68,7 +67,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Logo
                   Container(
                     width: 72, height: 72,
                     decoration: BoxDecoration(
@@ -86,7 +84,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       style: TextStyle(color: AppColors.textSub)),
                   const SizedBox(height: 36),
 
-                  // Email
                   TextFormField(
                     controller:   _emailCtrl,
                     keyboardType: TextInputType.emailAddress,
@@ -100,7 +97,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const SizedBox(height: 14),
 
-                  // Password
                   TextFormField(
                     controller:     _passCtrl,
                     obscureText:    _obscure,
@@ -121,7 +117,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         v!.isEmpty ? 'Vui lòng nhập mật khẩu' : null,
                   ),
 
-                  // Quên mật khẩu
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
@@ -134,7 +129,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const SizedBox(height: 8),
 
-                  // Submit
                   SizedBox(
                     width: double.infinity, height: 52,
                     child: ElevatedButton(
@@ -150,7 +144,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const SizedBox(height: 20),
 
-                  // Register link
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     const Text('Chưa có tài khoản? ',
                         style: TextStyle(color: AppColors.textSub)),

@@ -1,17 +1,19 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../features/auth/domain/usecases/auth_usecases.dart';
+import '../../features/auth/domain/usecases/login_usecase.dart';
+import '../../features/auth/domain/usecases/logout_usecase.dart';
+import '../../features/auth/domain/usecases/register_student_usecase.dart';
+import '../../features/auth/domain/usecases/register_teacher_usecase.dart';
 import '../../features/courses/domain/usecases/course_usecases.dart';
 import 'repository_providers.dart';
 
 part 'usecase_providers.g.dart';
 
-// ── Auth ─────────────────────────────────────────────────────
+// Auth
 @riverpod
 LoginUseCase loginUseCase(Ref ref) =>
     LoginUseCase(ref.read(authRepositoryProvider));
 
-// RegisterUseCase đã tách thành 2 usecase riêng biệt
 @riverpod
 RegisterStudentUseCase registerStudentUseCase(Ref ref) =>
     RegisterStudentUseCase(ref.read(authRepositoryProvider));

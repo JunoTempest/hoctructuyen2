@@ -1,12 +1,6 @@
-// lib/features/classroom/presentation/providers/agora_web_interop.dart
-// ignore_for_file: avoid_web_libraries_in_flutter
-
 import 'dart:async';
 import 'dart:js_interop';
 import 'package:flutter/foundation.dart';
-
-import '../widgets/video_tile_web_view.dart'
-    if (dart.library.io) '../widgets/video_tile_web_view_stub.dart';
 
 extension type _JsTrack._(JSObject _) implements JSObject {
   external JSPromise setMuted(JSBoolean muted);
@@ -56,7 +50,6 @@ class AgoraWebInterop {
   static dynamic createClient(String appId) =>
       _jsCreateClient({'mode': 'rtc', 'codec': 'vp8'}.jsify()! as JSObject);
 
-  // Retry play vào div theo id — chờ HtmlElementView tạo div xong
   static Future<void> _playById(_JsTrack track, String divId) async {
     for (var i = 0; i < 20; i++) {
       if (_jsGetById(divId.toJS) != null) {
@@ -135,8 +128,8 @@ class AgoraWebInterop {
     } catch (e) { debugPrint('[AgoraJS] mic fail: $e'); }
     try {
       _camTrack = _JsTrack._((await _jsCreateCamTrack().toDart) as JSObject);
-      debugPrint('[AgoraJS] cam OK');
-    } catch (e) { debugPrint('[AgoraJS] cam fail: $e'); }
+      debugPrint('[AgoraJS] camera OK');
+    } catch (e) { debugPrint('[AgoraJS] camera fail: $e'); }
 
     final tracks = <JSObject>[
       if (_micTrack != null) _micTrack!,

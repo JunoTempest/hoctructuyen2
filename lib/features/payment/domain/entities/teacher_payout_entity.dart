@@ -1,6 +1,4 @@
-// lib/features/payment/domain/entities/teacher_payout_entity.dart
-
-/// Lương GV theo milestone 3 đợt
+/// Lương GV theo 3 milestone:
 /// Đợt 1: sau buổi 1       → 20% teacherRevenue
 /// Đợt 2: sau 50% số buổi  → 40% teacherRevenue
 /// Đợt 3: sau buổi cuối    → 40% teacherRevenue
@@ -26,11 +24,11 @@ class TeacherPayoutEntity {
   final String teacherId;
   final String courseId;
   final String enrollmentId;
-  final int    milestone;       // 1, 2, hoặc 3
+  final int milestone;
   final double amount;
   final PayoutStatus status;
-  final int    dueAfterSession; // trigger sau buổi thứ mấy
-  final int    totalSessions;
+  final int dueAfterSession;
+  final int totalSessions;
   final DateTime createdAt;
   final String? courseTitle;
   final String? teacherName;
@@ -39,6 +37,7 @@ class TeacherPayoutEntity {
 
   bool get isPending => status == PayoutStatus.pending;
   bool get isPaid    => status == PayoutStatus.paid;
+  bool get isReady   => status == PayoutStatus.ready;
 
   String get milestoneLabel => switch (milestone) {
     1 => 'Đợt 1 (sau buổi 1)',
@@ -54,20 +53,25 @@ class TeacherPayoutEntity {
   }
 }
 
-enum PayoutStatus { pending, paid, cancelled }
+enum PayoutStatus { pending, ready, paid, cancelled }
 
 extension PayoutStatusX on PayoutStatus {
   String get value => switch (this) {
     PayoutStatus.pending   => 'pending',
+    PayoutStatus.ready     => 'ready',
     PayoutStatus.paid      => 'paid',
     PayoutStatus.cancelled => 'cancelled',
   };
+
   String get label => switch (this) {
-    PayoutStatus.pending   => 'Chờ thanh toán',
+    PayoutStatus.pending   => 'Chờ đủ điều kiện',
+    PayoutStatus.ready     => 'Sẵn sàng chi trả',
     PayoutStatus.paid      => 'Đã trả',
     PayoutStatus.cancelled => 'Đã huỷ',
   };
+
   static PayoutStatus fromString(String s) => switch (s) {
+    'ready'     => PayoutStatus.ready,
     'paid'      => PayoutStatus.paid,
     'cancelled' => PayoutStatus.cancelled,
     _           => PayoutStatus.pending,

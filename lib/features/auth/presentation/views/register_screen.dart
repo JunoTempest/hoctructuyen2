@@ -1,11 +1,9 @@
-// lib/features/auth/presentation/views/register_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
-import '../../../../core/constants/app_enums.dart';
 import '../providers/auth_provider.dart';
 import '../providers/auth_state.dart';
 
@@ -69,7 +67,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen>
   }
 }
 
-// ── Student register ──────────────────────────────────────────
 class _StudentRegisterForm extends ConsumerStatefulWidget {
   const _StudentRegisterForm();
   @override
@@ -87,12 +84,7 @@ class _StudentState extends ConsumerState<_StudentRegisterForm> {
   bool _obscure2  = true;
   String _grade   = 'Lớp 10';
 
-  static const _grades = [
-    'Lớp 1','Lớp 2','Lớp 3','Lớp 4','Lớp 5',
-    'Lớp 6','Lớp 7','Lớp 8','Lớp 9',
-    'Lớp 10','Lớp 11','Lớp 12',
-    'Sinh viên ĐH/CĐ','Khác',
-  ];
+  static const _grades = ['Lớp 1','Lớp 2','Lớp 3','Lớp 4','Lớp 5', 'Lớp 6','Lớp 7','Lớp 8','Lớp 9', 'Lớp 10','Lớp 11','Lớp 12', 'Sinh viên ĐH/CĐ','Khác',];
 
   @override
   void dispose() {
@@ -181,7 +173,6 @@ class _StudentState extends ConsumerState<_StudentRegisterForm> {
   }
 }
 
-// ── Teacher register ──────────────────────────────────────────
 class _TeacherRegisterForm extends ConsumerStatefulWidget {
   const _TeacherRegisterForm();
   @override
@@ -326,7 +317,6 @@ class _TeacherState extends ConsumerState<_TeacherRegisterForm> {
         )),
       ]),
       const SizedBox(height: 20),
-      // Bằng cấp
       Row(children: [
         const Expanded(child: _SectionTitle('2. Bằng cấp / Chứng chỉ')),
         Switch(
@@ -405,7 +395,6 @@ class _TeacherState extends ConsumerState<_TeacherRegisterForm> {
     _submit();
   }
 
-  // TODO: thay bằng image_picker thực tế
   void _pickFile(String type) {
     setState(() {
       switch (type) {
@@ -433,131 +422,6 @@ class _TeacherState extends ConsumerState<_TeacherRegisterForm> {
   }
 }
 
-// ── Teacher pending screen ────────────────────────────────────
-class TeacherPendingScreen extends ConsumerWidget {
-  const TeacherPendingScreen({super.key});
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(authStateStreamProvider).value;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Trạng thái tài khoản'),
-        actions: [
-          TextButton(
-            onPressed: () => ref.read(authViewModelProvider.notifier).logout(),
-            child: const Text('Đăng xuất',
-                style: TextStyle(color: AppColors.error)),
-          ),
-        ],
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 80, height: 80,
-                decoration: BoxDecoration(
-                  color: AppColors.warning.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.pending_outlined,
-                    size: 44, color: AppColors.warning),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Tài khoản chưa được kích hoạt',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Vui lòng chờ xét duyệt!\nChúng tôi làm việc trong khoảng 1-3 ngày\nkể từ khi bạn nộp hồ sơ.',
-                style: TextStyle(fontSize: 15, color: AppColors.textSecondary,
-                    height: 1.6),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 28),
-              // Xem lại hồ sơ đã nộp
-              OutlinedButton.icon(
-                onPressed: () => _showSubmittedInfo(context, user),
-                icon: const Icon(Icons.folder_open_outlined),
-                label: const Text('Xem thông tin đã nộp'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showSubmittedInfo(BuildContext ctx, dynamic user) {
-    showModalBottomSheet(
-      context: ctx,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => DraggableScrollableSheet(
-        initialChildSize: 0.6, maxChildSize: 0.9, minChildSize: 0.4,
-        expand: false,
-        builder: (_, sc) => ListView(
-          controller: sc,
-          padding: const EdgeInsets.all(24),
-          children: [
-            const Text('Hồ sơ đã nộp',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 16),
-            if (user != null) ...[
-              _InfoRow('Họ tên',  user.displayName),
-              _InfoRow('Email',   user.email),
-              _InfoRow('SĐT',     user.phoneNumber ?? 'Chưa cập nhật'),
-              _InfoRow('CCCD mặt trước',
-                  user.cccdFrontUrl != null ? '✅ Đã tải lên' : '❌ Chưa có'),
-              _InfoRow('CCCD mặt sau',
-                  user.cccdBackUrl != null ? '✅ Đã tải lên' : '❌ Chưa có'),
-              _InfoRow('Bằng cấp / Thẻ SV',
-                  (user.degreeUrls?.isNotEmpty == true ||
-                      user.studentCardUrl != null)
-                      ? '✅ Đã tải lên' : '❌ Chưa có'),
-            ],
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.info.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Text(
-                '📌 Thông tin đã nộp không thể chỉnh sửa. Nếu có sai sót, vui lòng liên hệ hỗ trợ.',
-                style: TextStyle(fontSize: 12, color: AppColors.info),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-Widget _InfoRow(String label, String value) => Padding(
-  padding: const EdgeInsets.only(bottom: 10),
-  child: Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      SizedBox(width: 140,
-          child: Text(label, style: const TextStyle(
-              fontSize: 13, color: AppColors.textSub))),
-      Expanded(child: Text(value, style: const TextStyle(
-          fontSize: 13, fontWeight: FontWeight.w500))),
-    ],
-  ),
-);
-
-// ── Shared widgets ────────────────────────────────────────────
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle(this.text);
   final String text;

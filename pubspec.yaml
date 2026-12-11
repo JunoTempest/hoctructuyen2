@@ -30,14 +30,19 @@ dependencies:
   gap: ^3.0.1
   intl: ^0.19.0
   google_fonts: ^6.2.1
-  web: ^1.0.0          # Flutter Web interop (cần cho Agora Web SDK)
+  web: ^1.0.0 # Flutter Web interop (cần cho Agora Web SDK)
   uuid: ^4.5.1
-  http: ^1.2.2          # Gemini AI chat trong classroom
+  http: ^1.2.2 # Gemini AI chat trong classroom
   crypto: ^3.0.3
   syncfusion_flutter_pdfviewer: ^27.1.48
   google_generative_ai: ^0.4.0
   flutter_inappwebview: ^6.1.5
   url_launcher: ^6.3.0
+  flutter_local_notifications: ^17.0.0
+  flutter_markdown: ^0.7.4
+  flutter_math_fork: ^0.7.2
+  image_picker: ^1.2.0
+  cloud_functions: ^5.6.2
 
 dev_dependencies:
   flutter_test:
@@ -48,9 +53,28 @@ dev_dependencies:
   riverpod_generator: ^3.0.3
   custom_lint: ^0.8.0
   riverpod_lint: ^3.0.3
+  flutter_launcher_icons: ^0.14.3
 
 flutter:
   uses-material-design: true
-#  assets:
-#    - assets/images/
-#    - assets/icons/
+
+assets:
+    # - assets/images/
+    # - assets/icons/
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+
+  web:
+    generate: true
+    image_path: assets/icons/app_icon.png
+    background_color: "#FFFFFF"
+    theme_color: "#2563EB"
+
+  image_path: assets/icons/app_icon.png
+
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: assets/icons/app_icon.png
+
+  remove_alpha_ios: true

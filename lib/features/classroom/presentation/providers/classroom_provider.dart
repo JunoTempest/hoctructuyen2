@@ -1,4 +1,10 @@
 // lib/features/classroom/presentation/providers/classroom_provider.dart
+//
+// Thay đổi so với bản gốc:
+//   1. classroomRepository inject thêm NotificationService
+//   2. Thêm endSessionUseCaseProvider
+//   3. leaveRoom khi endSession=true + có metadata → dùng EndSessionUseCase
+//      để kiểm tra vắng mặt + gửi thông báo studentAbsent
 
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -9,6 +15,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/di/firebase_providers.dart';
+import '../../../../core/di/notification_providers.dart';
 import '../../data/repositories/classroom_repository_impl.dart';
 import '../../domain/repositories/classroom_repository.dart';
 import '../../domain/usecases/classroom_usecases.dart';
@@ -17,20 +24,30 @@ part 'classroom_provider.freezed.dart';
 part 'classroom_provider.g.dart';
 
 @Riverpod(keepAlive: true)
-ClassroomRepository classroomRepository(Ref ref) =>
-    ClassroomRepositoryImpl(ref.read(firebaseFirestoreProvider));
+ClassroomRepository classroomRepository(Ref ref) => ClassroomRepositoryImpl(
+      ref.read(firebaseFirestoreProvider),
+      ref.read(notificationServiceProvider),
+    );
+
 @riverpod
 WatchStrokesUseCase watchStrokesUseCase(Ref ref) =>
     WatchStrokesUseCase(ref.read(classroomRepositoryProvider));
+
 @riverpod
 AddStrokeUseCase addStrokeUseCase(Ref ref) =>
     AddStrokeUseCase(ref.read(classroomRepositoryProvider));
+
 @riverpod
 ClearBoardUseCase clearBoardUseCase(Ref ref) =>
     ClearBoardUseCase(ref.read(classroomRepositoryProvider));
+
 @riverpod
 UpdateSessionStatusUseCase updateSessionStatusUseCase(Ref ref) =>
     UpdateSessionStatusUseCase(ref.read(classroomRepositoryProvider));
+
+@riverpod
+EndSessionUseCase endSessionUseCase(Ref ref) =>
+    EndSessionUseCase(ref.read(classroomRepositoryProvider));
 
 @freezed
 sealed class AgoraState with _$AgoraState {
@@ -50,25 +67,27 @@ sealed class AgoraState with _$AgoraState {
 class ClassroomSession extends _$ClassroomSession {
   @override
   _SessionMeta build() => const _SessionMeta();
+
   void setStudentCanDraw(bool v) => state = state.copyWith(studentCanDraw: v);
-  void toggleStudentDraw() => state = state.copyWith(studentCanDraw: !state.studentCanDraw);
+  void toggleStudentDraw() =>
+      state = state.copyWith(studentCanDraw: !state.studentCanDraw);
   void setScreenSharing(bool v) => state = state.copyWith(isScreenSharing: v);
   void reset() => state = const _SessionMeta();
 
-  // Sync tab/doc từ GV: lưu Firestore để HS follow
   Future<void> syncTeacherView(
-      FirebaseFirestore db, String sessionId, {
-        required int tab,
-        String? docId,
-        int? docPage,
-        double? docZoom,
-        double? docScroll,
-      }) async {
+    FirebaseFirestore db,
+    String sessionId, {
+    required int tab,
+    String? docId,
+    int? docPage,
+    double? docZoom,
+    double? docScroll,
+  }) async {
     state = state.copyWith(
-      syncTab: tab,
-      syncDocId: docId,
-      syncDocPage: docPage ?? state.syncDocPage,
-      syncDocZoom: docZoom ?? state.syncDocZoom,
+      syncTab:       tab,
+      syncDocId:     docId,
+      syncDocPage:   docPage   ?? state.syncDocPage,
+      syncDocZoom:   docZoom   ?? state.syncDocZoom,
       syncDocScroll: docScroll ?? state.syncDocScroll,
     );
     try {
@@ -85,18 +104,15 @@ class ClassroomSession extends _$ClassroomSession {
   }
 
   void applyTeacherView(Map<String, dynamic> view) {
-    final tab    = view['tab']       as int?    ?? 0;
-    final docId  = view['docId']     as String?;
-    final page   = view['docPage']   as int?    ?? 0;
-    final zoom   = (view['docZoom']  as num?)?.toDouble() ?? 1.0;
-    final scroll = (view['docScroll'] as num?)?.toDouble() ?? 0.0;
     state = state.copyWith(
-      syncTab: tab, syncDocId: docId,
-      syncDocPage: page, syncDocZoom: zoom, syncDocScroll: scroll,
+      syncTab:       view['tab']        as int?    ?? 0,
+      syncDocId:     view['docId']      as String?,
+      syncDocPage:   view['docPage']    as int?    ?? 0,
+      syncDocZoom:   (view['docZoom']   as num?)?.toDouble() ?? 1.0,
+      syncDocScroll: (view['docScroll'] as num?)?.toDouble() ?? 0.0,
     );
   }
 
-  /// Sync studentCanDraw lên Firestore để học sinh nhận được
   Future<void> syncStudentCanDraw(
       FirebaseFirestore db, String sessionId, bool canDraw) async {
     state = state.copyWith(studentCanDraw: canDraw);
@@ -110,18 +126,17 @@ class ClassroomSession extends _$ClassroomSession {
 
 class _SessionMeta {
   const _SessionMeta({
-    this.studentCanDraw = false,
+    this.studentCanDraw  = false,
     this.isScreenSharing = false,
-    this.syncTab = 0,
+    this.syncTab         = 0,
     this.syncDocId,
-    this.syncDocPage = 0,
-    this.syncDocZoom = 1.0,
-    this.syncDocScroll = 0.0,
+    this.syncDocPage     = 0,
+    this.syncDocZoom     = 1.0,
+    this.syncDocScroll   = 0.0,
   });
-  final bool   studentCanDraw, isScreenSharing;
-  final int    syncTab, syncDocPage;
-  final double syncDocZoom;
-  final double syncDocScroll;
+  final bool    studentCanDraw, isScreenSharing;
+  final int     syncTab, syncDocPage;
+  final double  syncDocZoom, syncDocScroll;
   final String? syncDocId;
 
   _SessionMeta copyWith({
@@ -158,19 +173,15 @@ class ClassroomViewModel extends _$ClassroomViewModel {
     final base = sessionId.hashCode.abs() % 999000 + 1000;
     _localUid   = isTeacher ? (base * 2) : (base * 2 + 1);
 
-    // Xin quyền camera + mic trên Android/iOS trước khi khởi động Agora
     if (!kIsWeb) {
-      final statuses = await [
-        Permission.camera,
-        Permission.microphone,
-      ].request();
-      final camOk = statuses[Permission.camera]?.isGranted ?? false;
+      final statuses = await [Permission.camera, Permission.microphone].request();
+      final camOk = statuses[Permission.camera]?.isGranted  ?? false;
       final micOk = statuses[Permission.microphone]?.isGranted ?? false;
       debugPrint('[Agora] permissions: camera=$camOk mic=$micOk');
       if (!camOk || !micOk) {
         state = const AgoraState.error(
-            'Cần cấp quyền Camera và Microphone để vào lớp học.\n'
-                'Vào Cài đặt → Ứng dụng → cấp quyền rồi thử lại.');
+          'Cần cấp quyền Camera và Microphone để vào lớp học.\n'
+          'Vào Cài đặt → Ứng dụng → cấp quyền rồi thử lại.');
         return;
       }
     }
@@ -178,13 +189,11 @@ class ClassroomViewModel extends _$ClassroomViewModel {
     try {
       _engine = createAgoraRtcEngine();
       await _engine!.initialize(RtcEngineContext(
-        appId: AppConstants.agoraAppId,
+        appId:          AppConstants.agoraAppId,
         channelProfile: ChannelProfileType.channelProfileCommunication,
       ));
       debugPrint('[Agora] initialized');
 
-      // Cả web lẫn mobile đều cần enableVideo/Audio trước joinChannel
-      // iris-web-rtc yêu cầu enableVideo() trước startPreview()
       await _engine!.enableVideo();
       await _engine!.enableAudio();
       if (!kIsWeb) await _engine!.startPreview();
@@ -193,18 +202,13 @@ class ClassroomViewModel extends _$ClassroomViewModel {
         onJoinChannelSuccess: (connection, elapsed) async {
           debugPrint('[Agora] joined uid=${connection.localUid}');
           state = AgoraState.connected(
-            localUid: connection.localUid ?? _localUid,
+            localUid:   connection.localUid ?? _localUid,
             remoteUids: const [],
           );
-          // Web: gọi startPreview SAU khi joined + AgoraVideoView đã mount
           if (kIsWeb) {
             await Future.delayed(const Duration(milliseconds: 300));
-            try {
-              await _engine?.startPreview();
-              debugPrint('[Agora] web: startPreview OK');
-            } catch (e) {
-              debugPrint('[Agora] web: startPreview error: $e');
-            }
+            try { await _engine?.startPreview(); debugPrint('[Agora] web: startPreview OK'); }
+            catch (e) { debugPrint('[Agora] web: startPreview error: $e'); }
           }
         },
         onUserJoined: (connection, remoteUid, elapsed) {
@@ -249,25 +253,20 @@ class ClassroomViewModel extends _$ClassroomViewModel {
       state = AgoraState.error(e.toString());
       return;
     }
+
     _writePresence(sessionId, isTeacher).ignore();
     _safeUpdateStatus(sessionId, 'ongoing');
-    // HS: lắng nghe thay đổi studentCanDraw từ giáo viên qua Firestore
-    if (!isTeacher) {
-      _listenStudentDraw(sessionId);
-    }
+    if (!isTeacher) _listenStudentDraw(sessionId);
   }
 
   void _listenStudentDraw(String sessionId) {
     ref.read(firebaseFirestoreProvider)
-        .collection('sessions')
-        .doc(sessionId)
-        .snapshots()
-        .listen((snap) {
+        .collection('sessions').doc(sessionId)
+        .snapshots().listen((snap) {
       if (!snap.exists) return;
-      final data = snap.data()!;
+      final data    = snap.data()!;
       final canDraw = data['studentCanDraw'] as bool? ?? false;
       ref.read(classroomSessionProvider.notifier).setStudentCanDraw(canDraw);
-      // Follow teacher tab/doc
       final view = data['teacherView'] as Map<String, dynamic>?;
       if (view != null) {
         ref.read(classroomSessionProvider.notifier).applyTeacherView(view);
@@ -281,13 +280,49 @@ class ClassroomViewModel extends _$ClassroomViewModel {
       await ref.read(firebaseFirestoreProvider)
           .collection('sessions').doc(sessionId)
           .collection('presence').doc(_localUid.toString())
-          .set({'uid': _localUid, 'isTeacher': isTeacher, 'joinedAt': FieldValue.serverTimestamp()});
+          .set({'uid': _localUid, 'isTeacher': isTeacher,
+                'joinedAt': FieldValue.serverTimestamp()});
     } catch (e) { debugPrint('[Firestore] presence: $e'); }
   }
 
   void _safeUpdateStatus(String sessionId, String status) =>
       ref.read(updateSessionStatusUseCaseProvider).call(sessionId, status)
           .catchError((e) => debugPrint('[Firestore] status: $e'));
+
+  /// Rời phòng.
+  /// Nếu [endSession]=true và có đủ metadata → dùng EndSessionUseCase
+  /// để set completed + kiểm tra học sinh vắng → gửi thông báo.
+  Future<void> leaveRoom(
+    String sessionId, {
+    bool   endSession  = true,
+    String teacherId   = '',
+    String studentId   = '',
+    String teacherName = '',
+    String studentName = '',
+    String courseTitle = '',
+  }) async {
+    try {
+      await _engine?.leaveChannel();
+      await _engine?.release();
+    } catch (e) { debugPrint('[Agora] leave: $e'); }
+    _engine = null;
+    ref.read(classroomSessionProvider.notifier).reset();
+
+    if (endSession && teacherId.isNotEmpty && studentId.isNotEmpty) {
+      ref.read(endSessionUseCaseProvider).call(
+        sessionId:   sessionId,
+        teacherId:   teacherId,
+        studentId:   studentId,
+        teacherName: teacherName,
+        studentName: studentName,
+        courseTitle: courseTitle,
+      ).catchError((e) => debugPrint('[Firestore] endSession: $e'));
+    } else {
+      _safeUpdateStatus(sessionId, endSession ? 'completed' : 'ongoing');
+    }
+
+    state = const AgoraState.ended();
+  }
 
   Future<void> toggleVideo() async {
     final cur = state;
@@ -319,31 +354,15 @@ class ClassroomViewModel extends _$ClassroomViewModel {
 
   Future<void> startScreenShare() async {
     try {
-      if (kIsWeb) {
-        // Web (iris_web): startScreenCapture rồi update options để iris publish screen track
-        await _engine?.startScreenCapture(
-            const ScreenCaptureParameters2(captureAudio: true, captureVideo: true));
-        // Trên web iris_web cần update options SAU khi capture đã sẵn sàng
-        await Future.delayed(const Duration(milliseconds: 500));
-        await _engine?.updateChannelMediaOptions(const ChannelMediaOptions(
-          publishScreenTrack: true,
-          publishCameraTrack: false,
-          publishMicrophoneTrack: true,
-          clientRoleType: ClientRoleType.clientRoleBroadcaster,
-          channelProfile: ChannelProfileType.channelProfileCommunication,
-        ));
-      } else {
-        // Mobile
-        await _engine?.startScreenCapture(
-            const ScreenCaptureParameters2(captureAudio: true, captureVideo: true));
-        await _engine?.updateChannelMediaOptions(const ChannelMediaOptions(
-          publishScreenTrack: true,
-          publishCameraTrack: false,
-          publishMicrophoneTrack: true,
-          clientRoleType: ClientRoleType.clientRoleBroadcaster,
-          channelProfile: ChannelProfileType.channelProfileCommunication,
-        ));
-      }
+      await _engine?.startScreenCapture(
+          const ScreenCaptureParameters2(captureAudio: true, captureVideo: true));
+      await Future.delayed(const Duration(milliseconds: kIsWeb ? 500 : 0));
+      await _engine?.updateChannelMediaOptions(const ChannelMediaOptions(
+        publishScreenTrack: true, publishCameraTrack: false,
+        publishMicrophoneTrack: true,
+        clientRoleType: ClientRoleType.clientRoleBroadcaster,
+        channelProfile: ChannelProfileType.channelProfileCommunication,
+      ));
       ref.read(classroomSessionProvider.notifier).setScreenSharing(true);
       debugPrint('[Agora] screen share started');
     } catch (e) {
@@ -354,17 +373,13 @@ class ClassroomViewModel extends _$ClassroomViewModel {
 
   Future<void> stopScreenShare() async {
     try {
-      // Khôi phục camera TRƯỚC khi stop để tránh mất track
       await _engine?.updateChannelMediaOptions(const ChannelMediaOptions(
-        publishScreenTrack: false,
-        publishCameraTrack: true,
+        publishScreenTrack: false, publishCameraTrack: true,
         publishMicrophoneTrack: true,
         clientRoleType: ClientRoleType.clientRoleBroadcaster,
         channelProfile: ChannelProfileType.channelProfileCommunication,
       ));
       await _engine?.stopScreenCapture();
-
-      // Web: re-enable video sau khi stop để camera render lại trong AgoraVideoView
       if (kIsWeb) {
         await Future.delayed(const Duration(milliseconds: 500));
         await _engine?.enableVideo();
@@ -375,19 +390,6 @@ class ClassroomViewModel extends _$ClassroomViewModel {
       debugPrint('[Agora] screen share stopped');
     } catch (e) { debugPrint('[Agora] stopScreen: $e'); }
     ref.read(classroomSessionProvider.notifier).setScreenSharing(false);
-  }
-
-  Future<void> leaveRoom(String sessionId, {bool endSession = true}) async {
-    try {
-      await _engine?.leaveChannel();
-      await _engine?.release();
-    } catch (e) { debugPrint('[Agora] leave: $e'); }
-    _engine = null;
-    ref.read(classroomSessionProvider.notifier).reset();
-    // endSession=true → completed (trigger payout Cloud Function tự động)
-    // endSession=false → ongoing (GV rời tạm, vào lại được)
-    _safeUpdateStatus(sessionId, endSession ? 'completed' : 'ongoing');
-    state = const AgoraState.ended();
   }
 
   RtcEngine? get engine      => _engine;

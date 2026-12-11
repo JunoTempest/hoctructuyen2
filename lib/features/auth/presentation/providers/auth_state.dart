@@ -1,4 +1,3 @@
-// lib/features/auth/presentation/providers/auth_state.dart
 import '../../domain/entities/user_entity.dart';
 
 sealed class AuthState {

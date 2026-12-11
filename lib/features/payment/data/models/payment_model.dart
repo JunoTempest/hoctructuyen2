@@ -1,5 +1,3 @@
-// lib/features/payment/data/models/payment_model.dart
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/constants/app_enums.dart';
 import '../../domain/entities/payment_entity.dart';
@@ -33,25 +31,27 @@ class PaymentModel {
       courseId:           d['courseId']    as String,
       studentId:          d['studentId']   as String,
       enrollmentId:       d['enrollmentId'] as String,
-      amount:             (d['amount']     as num).toDouble(),
-      status:             d['status']      as String? ?? 'pending',
+      amount:             (d['amount'] as num).toDouble(),
+      status:             d['status']  as String? ?? 'pending',
       courseTitle:        d['courseTitle'] as String?,
       studentName:        d['studentName'] as String?,
       vnpayTxnRef:        d['vnpayTxnRef'] as String?,
       vnpayTransactionNo: d['vnpayTransactionNo'] as String?,
       createdAt: d['createdAt'] is Timestamp
-          ? (d['createdAt'] as Timestamp).toDate() : DateTime.now(),
+          ? (d['createdAt'] as Timestamp).toDate()
+          : DateTime.now(),
       paidAt: d['paidAt'] is Timestamp
-          ? (d['paidAt'] as Timestamp).toDate() : null,
+          ? (d['paidAt'] as Timestamp).toDate()
+          : null,
     );
   }
 
   Map<String, dynamic> toFirestore() => {
-    'courseId':           courseId,
-    'studentId':          studentId,
-    'enrollmentId':       enrollmentId,
-    'amount':             amount,
-    'status':             status,
+    'courseId':     courseId,
+    'studentId':    studentId,
+    'enrollmentId': enrollmentId,
+    'amount':       amount,
+    'status':       status,
     if (courseTitle != null)        'courseTitle':        courseTitle,
     if (studentName != null)        'studentName':        studentName,
     if (vnpayTxnRef != null)        'vnpayTxnRef':        vnpayTxnRef,

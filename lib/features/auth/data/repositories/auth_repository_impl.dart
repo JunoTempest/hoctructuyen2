@@ -1,22 +1,26 @@
-// lib/features/auth/data/repositories/auth_repository_impl.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../../core/constants/app_enums.dart';
 import '../../../../core/constants/firestore_paths.dart';
+import '../../../../core/services/notification_service.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../models/student_info_model.dart';
+import '../models/teacher_info_model.dart';
 import '../models/user_model.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl({
     required FirebaseAuth firebaseAuth,
     required FirebaseFirestore firestore,
+    this.notif,
   })  : _auth = firebaseAuth,
-        _db   = firestore;
+        _db = firestore;
 
-  final FirebaseAuth     _auth;
+  final FirebaseAuth _auth;
   final FirebaseFirestore _db;
+  final NotificationService? notif;
 
   @override
   Stream<UserEntity?> watchAuthState() {
@@ -32,11 +36,16 @@ class AuthRepositoryImpl implements AuthRepository {
     required String password,
   }) async {
     final cred = await _auth.signInWithEmailAndPassword(
-        email: email, password: password);
+      email: email,
+      password: password,
+    );
+
     final user = await _fetchUser(cred.user!.uid);
 
-    // Check isActive
-    if (!user.isActive) throw Exception('Tài khoản đã bị vô hiệu hoá');
+    if (!user.isActive) {
+      throw Exception('Tài khoản đã bị vô hiệu hoá');
+    }
+
     return user;
   }
 
@@ -49,20 +58,27 @@ class AuthRepositoryImpl implements AuthRepository {
     required String currentGrade,
   }) async {
     final cred = await _auth.createUserWithEmailAndPassword(
-        email: email, password: password);
+      email: email,
+      password: password,
+    );
+
     final uid = cred.user!.uid;
 
     final model = UserModel(
-      id:           uid,
-      email:        email,
-      displayName:  displayName,
-      role:         UserRole.student.name,
-      createdAt:    DateTime.now(),
-      isActive:     true,
-      phoneNumber:  phoneNumber,
-      currentGrade: currentGrade,
+      id: uid,
+      email: email,
+      displayName: displayName,
+      role: UserRole.student.name,
+      createdAt: DateTime.now(),
+      isActive: true,
+      phoneNumber: phoneNumber,
+      student: StudentInfoModel(
+        currentGrade: currentGrade,
+      ),
     );
-    await _db.collection(FirestorePaths.users).doc(uid).set(model.toFirestore());
+
+    await _users.doc(uid).set(model.toFirestore());
+
     return model.toEntity();
   }
 
@@ -79,25 +95,32 @@ class AuthRepositoryImpl implements AuthRepository {
     String? transcriptUrl,
   }) async {
     final cred = await _auth.createUserWithEmailAndPassword(
-        email: email, password: password);
+      email: email,
+      password: password,
+    );
+
     final uid = cred.user!.uid;
 
     final model = UserModel(
-      id:             uid,
-      email:          email,
-      displayName:    displayName,
-      role:           UserRole.teacher.name,
-      createdAt:      DateTime.now(),
-      isActive:       true, // tài khoản tồn tại, nhưng teacherStatus = pending
-      phoneNumber:    phoneNumber,
-      teacherStatus:  TeacherStatus.pendingApproval.value,
-      cccdFrontUrl:   cccdFrontUrl,
-      cccdBackUrl:    cccdBackUrl,
-      degreeUrls:     degreeUrls.isNotEmpty ? degreeUrls : null,
-      studentCardUrl: studentCardUrl,
-      transcriptUrl:  transcriptUrl,
+      id: uid,
+      email: email,
+      displayName: displayName,
+      role: UserRole.teacher.name,
+      createdAt: DateTime.now(),
+      isActive: true,
+      phoneNumber: phoneNumber,
+      teacher: TeacherInfoModel(
+        status: TeacherStatus.pendingApproval.value,
+        cccdFrontUrl: cccdFrontUrl,
+        cccdBackUrl: cccdBackUrl,
+        degreeUrls: degreeUrls.isEmpty ? null : degreeUrls,
+        studentCardUrl: studentCardUrl,
+        transcriptUrl: transcriptUrl,
+      ),
     );
-    await _db.collection(FirestorePaths.users).doc(uid).set(model.toFirestore());
+
+    await _users.doc(uid).set(model.toFirestore());
+
     return model.toEntity();
   }
 
@@ -108,12 +131,31 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<UserEntity?> getCurrentUser() async {
     final uid = _auth.currentUser?.uid;
     if (uid == null) return null;
+
     return _fetchUser(uid);
   }
 
+  Future<void> activateTeacher(String teacherId) async {
+    await _users.doc(teacherId).update({
+      'isActive': true,
+      'teacherStatus': TeacherStatus.approved.value,
+    });
+
+    await notif?.sendAccountActivated(
+      teacherId: teacherId,
+    );
+  }
+
   Future<UserEntity> _fetchUser(String uid) async {
-    final doc = await _db.collection(FirestorePaths.users).doc(uid).get();
-    if (!doc.exists) throw Exception('Không tìm thấy thông tin người dùng');
+    final doc = await _users.doc(uid).get();
+
+    if (!doc.exists) {
+      throw Exception('Không tìm thấy thông tin người dùng');
+    }
+
     return UserModel.fromFirestore(doc).toEntity();
   }
+
+  CollectionReference<Map<String, dynamic>> get _users =>
+      _db.collection(FirestorePaths.users);
 }

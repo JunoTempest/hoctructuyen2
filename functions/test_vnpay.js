@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const qs = require('qs');
 
 const tmnCode    = 'H2WP1101';
-const hashSecret = 'Q3H0ZRI5Q99QPO8ADP9PHPWJOXQYQSOF';
+const hashSecret = process.env.VNP_HASH_SECRET; // set trước khi chạy: VNP_HASH_SECRET=... node test_vnpay.js
 const vnpUrl     = 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html';
 
 const date = new Date();

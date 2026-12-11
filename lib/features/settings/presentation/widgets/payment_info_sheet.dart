@@ -1,4 +1,3 @@
-// lib/features/settings/presentation/widgets/payment_info_sheet.dart
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,10 +6,13 @@ import '../../../../../app/theme/app_theme.dart';
 import '../../../../../core/constants/firestore_paths.dart';
 import '../../../../../core/di/firebase_providers.dart';
 import '../../../../../features/auth/domain/entities/user_entity.dart';
+import '../../../auth/domain/entities/payment_info_entity.dart';
+
 
 class PaymentInfoSheet extends ConsumerStatefulWidget {
-  const PaymentInfoSheet({super.key, required this.user});
+  const PaymentInfoSheet({super.key, required this.user, required this.payment});
   final UserEntity user;
+  final PaymentInfoEntity? payment;
 
   @override
   ConsumerState<PaymentInfoSheet> createState() => _PaymentInfoSheetState();
@@ -30,9 +32,9 @@ class _PaymentInfoSheetState extends ConsumerState<PaymentInfoSheet> {
   @override
   void initState() {
     super.initState();
-    _bankNameCtrl.text   = widget.user.bankName          ?? '';
-    _bankAccCtrl.text    = widget.user.bankAccountNumber ?? '';
-    _bankHolderCtrl.text = widget.user.bankAccountName   ?? '';
+    _bankNameCtrl.text   = widget.payment?.bankName          ?? '';
+    _bankAccCtrl.text    = widget.payment?.bankAccountNumber ?? '';
+    _bankHolderCtrl.text = widget.payment?.bankAccountName   ?? '';
   }
 
   @override

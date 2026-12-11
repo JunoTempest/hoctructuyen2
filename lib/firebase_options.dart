@@ -50,6 +50,7 @@ class DefaultFirebaseOptions {
     projectId: 'hoctructuyen-b340a',
     authDomain: 'hoctructuyen-b340a.firebaseapp.com',
     storageBucket: 'hoctructuyen-b340a.firebasestorage.app',
+    //storageBucket: 'hoctructuyen-b340a.appspot.com',
     measurementId: 'G-Z4KJHLCWWX',
   );
 

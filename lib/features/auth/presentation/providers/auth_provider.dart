@@ -1,13 +1,15 @@
-// lib/features/auth/presentation/providers/auth_provider.dart
+import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../../core/constants/app_enums.dart';
 import '../../../../core/di/firebase_providers.dart';
-import '../../../../core/di/repository_providers.dart';
+import '../../../../core/services/fcm_service.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
-import '../../domain/usecases/auth_usecases.dart';
+import '../../domain/usecases/login_usecase.dart';
+import '../../domain/usecases/logout_usecase.dart';
+import '../../domain/usecases/register_student_usecase.dart';
+import '../../domain/usecases/register_teacher_usecase.dart';
 import 'auth_state.dart';
 
 part 'auth_provider.g.dart';
@@ -21,9 +23,9 @@ Stream<UserEntity?> authStateStream(Ref ref) {
 
 @Riverpod(keepAlive: true)
 AuthRepository authRepository(Ref ref) => AuthRepositoryImpl(
-      firebaseAuth: ref.read(firebaseAuthProvider),
-      firestore:    ref.read(firebaseFirestoreProvider),
-    );
+  firebaseAuth: ref.read(firebaseAuthProvider),
+  firestore:    ref.read(firebaseFirestoreProvider),
+);
 
 // ── ViewModel ─────────────────────────────────────────────────
 @riverpod
@@ -40,11 +42,14 @@ class AuthViewModel extends _$AuthViewModel {
       final user = await LoginUseCase(ref.read(authRepositoryProvider))
           .call(email: email, password: password);
 
-      // Admin chỉ login từ web admin — chặn ở app mobile
       if (user.isAdmin) {
         state = const AuthFailure('Tài khoản Admin không dùng app này.');
         return;
       }
+
+      // ✅ Init FCM sau khi login thành công (xin quyền + lưu token)
+      if (!kIsWeb) await FcmService.init(user.id);
+
       state = AuthSuccess(user);
     } catch (e) {
       state = AuthFailure(_friendlyError(e));
@@ -62,12 +67,16 @@ class AuthViewModel extends _$AuthViewModel {
     try {
       final user = await RegisterStudentUseCase(ref.read(authRepositoryProvider))
           .call(
-            email:        email,
-            password:     password,
-            displayName:  displayName,
-            phoneNumber:  phoneNumber,
-            currentGrade: currentGrade,
-          );
+        email:        email,
+        password:     password,
+        displayName:  displayName,
+        phoneNumber:  phoneNumber,
+        currentGrade: currentGrade,
+      );
+
+      // ✅ Init FCM sau khi đăng ký
+      if (!kIsWeb) await FcmService.init(user.id);
+
       state = AuthSuccess(user);
     } catch (e) {
       state = AuthFailure(_friendlyError(e));
@@ -89,16 +98,20 @@ class AuthViewModel extends _$AuthViewModel {
     try {
       final user = await RegisterTeacherUseCase(ref.read(authRepositoryProvider))
           .call(
-            email:          email,
-            password:       password,
-            displayName:    displayName,
-            phoneNumber:    phoneNumber,
-            cccdFrontUrl:   cccdFrontUrl,
-            cccdBackUrl:    cccdBackUrl,
-            degreeUrls:     degreeUrls,
-            studentCardUrl: studentCardUrl,
-            transcriptUrl:  transcriptUrl,
-          );
+        email:          email,
+        password:       password,
+        displayName:    displayName,
+        phoneNumber:    phoneNumber,
+        cccdFrontUrl:   cccdFrontUrl,
+        cccdBackUrl:    cccdBackUrl,
+        degreeUrls:     degreeUrls,
+        studentCardUrl: studentCardUrl,
+        transcriptUrl:  transcriptUrl,
+      );
+
+      // ✅ Init FCM sau khi đăng ký
+      if (!kIsWeb) await FcmService.init(user.id);
+
       state = AuthSuccess(user);
     } catch (e) {
       state = AuthFailure(_friendlyError(e));
@@ -106,6 +119,16 @@ class AuthViewModel extends _$AuthViewModel {
   }
 
   Future<void> logout() async {
+    // Xoá FCM token trước khi logout — bọc try/catch để lỗi FCM
+    // (mạng yếu, Firestore timeout...) không chặn bước signOut bên dưới.
+    if (!kIsWeb) {
+      try {
+        final uid = ref.read(firebaseAuthProvider).currentUser?.uid;
+        if (uid != null) await FcmService.clearToken(uid);
+      } catch (e) {
+        debugPrint('[Auth] ⚠️ FcmService.clearToken failed (non-fatal): $e');
+      }
+    }
     await LogoutUseCase(ref.read(authRepositoryProvider)).call();
     state = const AuthIdle();
   }

@@ -1,4 +1,3 @@
-// lib/features/settings/presentation/providers/settings_provider.dart
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'settings_provider.g.dart';

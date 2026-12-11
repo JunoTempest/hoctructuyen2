@@ -1,6 +1,5 @@
 // lib/features/courses/presentation/views/course_detail_screen.dart
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -231,20 +230,9 @@ class _EnrollBtn extends StatelessWidget {
     if (isLoading) return const SizedBox(height: 50,
         child: Center(child: CircularProgressIndicator()));
 
-    // isPending không còn dùng sau khi enroll → confirmed ngay
-    // Giữ lại để tương thích với dữ liệu cũ
-    if (enrollment != null && enrollment!.isPending) {
-      return ElevatedButton.icon(
-        icon: const Icon(Icons.payment_outlined, size: 16),
-        label: const Text('Chờ thanh toán — Bấm để tiếp tục'),
-        style: ElevatedButton.styleFrom(minimumSize: const Size(0, 50),
-            backgroundColor: AppColors.warning),
-        onPressed: () => context.push(
-          '/payment/\${course.courseId}',
-          extra: {'course': course},
-        ),
-      );
-    }
+    // Không còn trạng thái "chờ thanh toán" nữa: enrollCourse() tạo
+    // enrollment confirmed ngay khi gọi thành công. enrollment != null
+    // ở đây nghĩa là đã đăng ký + thanh toán xong (confirmed/completed).
     if (enrollment != null && enrollment!.isConfirmed) {
       return ElevatedButton.icon(
         icon: const Icon(Icons.play_circle_outline, size: 16),
@@ -276,163 +264,6 @@ class _EnrollBtn extends StatelessWidget {
     return const SizedBox.shrink();
   }
 
-}
-
-// ── Payment sheet ─────────────────────────────────────────────
-class _PaymentSheet extends StatelessWidget {
-  const _PaymentSheet({required this.course, required this.onConfirm});
-  final CourseEntity course;
-  final VoidCallback onConfirm;
-
-  // Thông tin thanh toán trung tâm — thực tế lấy từ Firestore config
-  static const _bankName    = 'Vietcombank';
-  static const _bankAccount = '1234567890';
-  static const _bankHolder  = 'TRUNG TAM HOC TRUC TUYEN';
-
-  @override
-  Widget build(BuildContext context) {
-    final fmt = NumberFormat('#,###');
-    final content = 'EDUAPP ${course.courseId.substring(0, 8).toUpperCase()}';
-
-    return DraggableScrollableSheet(
-      initialChildSize: 0.85, maxChildSize: 0.95, minChildSize: 0.5,
-      expand: false,
-      builder: (_, sc) => ListView(controller: sc,
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-        children: [
-          Center(child: Container(width: 40, height: 4,
-              decoration: BoxDecoration(color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(2)))),
-          const SizedBox(height: 16),
-          const Text('Thanh toán khoá học',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-              textAlign: TextAlign.center),
-          const SizedBox(height: 4),
-          Text(course.title,
-              style: const TextStyle(color: AppColors.textSub),
-              textAlign: TextAlign.center),
-          const SizedBox(height: 20),
-
-          // Số tiền
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.2))),
-            child: Column(children: [
-              const Text('Số tiền cần thanh toán',
-                  style: TextStyle(color: AppColors.textSub, fontSize: 13)),
-              const SizedBox(height: 6),
-              Text('${fmt.format(course.pricePerCourse.toInt())}đ',
-                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900,
-                      color: AppColors.primary)),
-              Text('(${course.totalSessions} buổi × ${fmt.format((course.pricePerCourse / course.totalSessions).toInt())}đ)',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSub)),
-            ]),
-          ),
-          const SizedBox(height: 20),
-
-          // QR placeholder
-          Center(child: Container(
-            width: 180, height: 180,
-            decoration: BoxDecoration(
-                border: Border.all(color: AppColors.border, width: 2),
-                borderRadius: BorderRadius.circular(12),
-                color: Theme.of(context).colorScheme.surfaceVariant),
-            child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(Icons.qr_code_2, size: 80, color: AppColors.textSub),
-              SizedBox(height: 8),
-              Text('Quét QR để thanh toán',
-                  style: TextStyle(fontSize: 11, color: AppColors.textSub)),
-            ]),
-          )),
-          const SizedBox(height: 20),
-
-          // Thông tin chuyển khoản
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceVariant,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border)),
-            child: Column(children: [
-              const Text('Hoặc chuyển khoản ngân hàng',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-              const SizedBox(height: 12),
-              _PayRow('Ngân hàng', _bankName),
-              _PayRow('Số tài khoản', _bankAccount, canCopy: true),
-              _PayRow('Chủ tài khoản', _bankHolder),
-              _PayRow('Số tiền', '${fmt.format(course.pricePerCourse.toInt())}đ'),
-              _PayRow('Nội dung', content, canCopy: true,
-                  highlight: true),
-            ]),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-                color: AppColors.warning.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(10)),
-            child: const Row(children: [
-              Icon(Icons.info_outline, size: 16, color: AppColors.warning),
-              SizedBox(width: 8),
-              Expanded(child: Text(
-                'Sau khi thanh toán, nhấn "Xác nhận đã thanh toán" bên dưới. '
-                    'Hệ thống sẽ xác minh và kích hoạt khoá học trong 24h.',
-                style: TextStyle(fontSize: 11, color: AppColors.warning),
-              )),
-            ]),
-          ),
-          const SizedBox(height: 20),
-
-          SizedBox(
-            width: double.infinity, height: 52,
-            child: ElevatedButton.icon(
-              onPressed: onConfirm,
-              icon: const Icon(Icons.check_circle_outline),
-              label: const Text('Đã thanh toán — Kích hoạt khoá học',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Center(child: TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Huỷ bỏ', style: TextStyle(color: AppColors.textSub)),
-          )),
-        ],
-      ),
-    );
-  }
-}
-
-class _PayRow extends StatelessWidget {
-  const _PayRow(this.label, this.value,
-      {this.canCopy = false, this.highlight = false});
-  final String label, value;
-  final bool canCopy, highlight;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Row(children: [
-      SizedBox(width: 120,
-          child: Text(label, style: const TextStyle(
-              fontSize: 13, color: AppColors.textSub))),
-      Expanded(child: Text(value, style: TextStyle(
-          fontSize: 13, fontWeight: FontWeight.w600,
-          color: highlight ? AppColors.error : null))),
-      if (canCopy) GestureDetector(
-        onTap: () {
-          Clipboard.setData(ClipboardData(text: value));
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text('Đã sao chép: $value'),
-              duration: const Duration(seconds: 1),
-              behavior: SnackBarBehavior.floating));
-        },
-        child: const Icon(Icons.copy_outlined, size: 14, color: AppColors.primary),
-      ),
-    ]),
-  );
 }
 
 // ── Info widgets ──────────────────────────────────────────────

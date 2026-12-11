@@ -51,7 +51,7 @@ final class ClassroomRepositoryProvider extends $FunctionalProvider<
 }
 
 String _$classroomRepositoryHash() =>
-    r'c5b53e5903be33608ae9d6385b9c72b92a982c1b';
+    r'ad3f7d9ac8397d68c1e175e218f31e8ab588824b';
 
 @ProviderFor(watchStrokesUseCase)
 const watchStrokesUseCaseProvider = WatchStrokesUseCaseProvider._();
@@ -227,6 +227,49 @@ final class UpdateSessionStatusUseCaseProvider extends $FunctionalProvider<
 String _$updateSessionStatusUseCaseHash() =>
     r'3f37885145bf5c026f782c9f7c4f13d824c9c9e6';
 
+@ProviderFor(endSessionUseCase)
+const endSessionUseCaseProvider = EndSessionUseCaseProvider._();
+
+final class EndSessionUseCaseProvider extends $FunctionalProvider<
+    EndSessionUseCase,
+    EndSessionUseCase,
+    EndSessionUseCase> with $Provider<EndSessionUseCase> {
+  const EndSessionUseCaseProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'endSessionUseCaseProvider',
+          isAutoDispose: true,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$endSessionUseCaseHash();
+
+  @$internal
+  @override
+  $ProviderElement<EndSessionUseCase> $createElement(
+          $ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  EndSessionUseCase create(Ref ref) {
+    return endSessionUseCase(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(EndSessionUseCase value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<EndSessionUseCase>(value),
+    );
+  }
+}
+
+String _$endSessionUseCaseHash() => r'bf0925e4e955756bc5aa146b5f97769695ce618a';
+
 @ProviderFor(ClassroomSession)
 const classroomSessionProvider = ClassroomSessionProvider._();
 
@@ -259,7 +302,7 @@ final class ClassroomSessionProvider
   }
 }
 
-String _$classroomSessionHash() => r'8d568d8e7171a83eb8d2ab3dff2cad15ed2bfd59';
+String _$classroomSessionHash() => r'080c17932f4ff22e398c395473e04550b5e5bee5';
 
 abstract class _$ClassroomSession extends $Notifier<_SessionMeta> {
   _SessionMeta build();
@@ -310,7 +353,7 @@ final class ClassroomViewModelProvider
 }
 
 String _$classroomViewModelHash() =>
-    r'ec84c16830ac7fbc4a6474a73a12cc7bbefe302f';
+    r'760d7fd486c25d6ac1adedcccd2970314b7b8a3d';
 
 abstract class _$ClassroomViewModel extends $Notifier<AgoraState> {
   AgoraState build();

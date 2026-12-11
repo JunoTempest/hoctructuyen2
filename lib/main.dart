@@ -8,21 +8,24 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'app/router/app_router.dart';
 import 'app/theme/app_theme.dart';
 import 'app/theme/theme_provider.dart';
+import 'core/services/fcm_service.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Khởi tạo locale tiếng Việt cho DateFormat
   await initializeDateFormatting('vi', null);
 
   if (!kIsWeb) {
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
+      statusBarColor:          Colors.transparent,
       statusBarIconBrightness: Brightness.dark,
     ));
   }
+
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  if (!kIsWeb) await FcmService.setup();
   runApp(const ProviderScope(child: EduApp()));
 }
 
@@ -35,12 +38,12 @@ class EduApp extends ConsumerWidget {
     final themeMode = ref.watch(appThemeModeProvider);
 
     return MaterialApp.router(
-      title: 'EduApp',
+      title:                      'EduApp',
       debugShowCheckedModeBanner: false,
-      theme:      AppTheme.light,
-      darkTheme:  AppTheme.dark,
-      themeMode:  themeMode,
-      routerConfig: router,
+      theme:                      AppTheme.light,
+      darkTheme:                  AppTheme.dark,
+      themeMode:                  themeMode,
+      routerConfig:               router,
     );
   }
 }

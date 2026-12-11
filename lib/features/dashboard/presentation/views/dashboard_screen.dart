@@ -21,6 +21,9 @@ import '../../../auth/domain/entities/user_entity.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../ai_tutor/presentation/widgets/ai_tutor_banner.dart';
 import '../../../settings/presentation/providers/settings_provider.dart';
+import '../providers/dashboard_provider.dart';
+import '../../domain/entities/notification_entity.dart';
+import '../../domain/usecases/mark_notifications_read.dart';
 
 part 'dashboard_screen.g.dart';
 
@@ -138,12 +141,12 @@ Future<Map<String, dynamic>?> latestTestSession(Ref ref) async {
   final list = snap.docs
       .map((d) => {'id': d.id, ...d.data()})
       .where((s) {
-        final type     = s['type'] as String? ?? 'single';
-        final courseId = s['courseId'] as String?;
-        // Là phòng test nếu type='single' hoặc không có courseId
-        final isSingle = type == 'single' || (courseId == null || courseId.isEmpty);
-        return isSingle && _courseSessionActive(s, now);
-      })
+    final type     = s['type'] as String? ?? 'single';
+    final courseId = s['courseId'] as String?;
+    // Là phòng test nếu type='single' hoặc không có courseId
+    final isSingle = type == 'single' || (courseId == null || courseId.isEmpty);
+    return isSingle && _courseSessionActive(s, now);
+  })
       .toList();
 
   if (list.isEmpty) return null;
@@ -199,29 +202,8 @@ Future<Map<String, int>> dashboardStats(Ref ref) async {
 }
 
 // ── Provider: notifications (realtime stream) ─────────────────
-@riverpod
-Stream<List<Map<String, dynamic>>> userNotifications(Ref ref) {
-  final user = ref.watch(authStateStreamProvider).value;
-  if (user == null) return const Stream.empty();
-
-  return ref
-      .read(firebaseFirestoreProvider)
-      .collection(FirestorePaths.notifications)
-      .where('userId', isEqualTo: user.id)
-      .orderBy('createdAt', descending: true)
-      .limit(50)
-      .snapshots()
-      .map((snap) =>
-          snap.docs.map((d) => {'id': d.id, ...d.data()}).toList());
-}
-
-// ── Provider: unread count ────────────────────────────────────
-@riverpod
-int unreadCount(Ref ref) {
-  final async  = ref.watch(userNotificationsProvider);
-  final notifs = async.asData?.value ?? [];
-  return notifs.where((n) => n['read'] != true).length;
-}
+// Providers userNotificationsProvider & unreadCountProvider are defined
+// in dashboard_provider.dart — do NOT redefine here to avoid name conflict.
 
 // ── Screen ────────────────────────────────────────────────────
 class DashboardScreen extends ConsumerWidget {
@@ -251,23 +233,23 @@ class DashboardScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                 sliver: SliverList(
                     delegate: SliverChildListDelegate([
-                  const SizedBox(height: 16),
-                  _GreetingCard(user: user),
-                  const SizedBox(height: 16),
-                  if (!user.isTeacher) const AiTutorBanner(),
-                  if (!user.isTeacher) const SizedBox(height: 16),
-                  _StatsRow(user: user),
-                  const SizedBox(height: 24),
-                  const Text('Buổi học sắp tới',
-                      style: TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 12),
-                  _UpcomingSessionsList(user: user),
-                  const SizedBox(height: 24),
-                  _LatestTestSession(user: user),
-                  const SizedBox(height: 24),
-                  _QuickActions(user: user),
-                ])),
+                      const SizedBox(height: 16),
+                      _GreetingCard(user: user),
+                      const SizedBox(height: 16),
+                      if (!user.isTeacher) const AiTutorBanner(),
+                      if (!user.isTeacher) const SizedBox(height: 16),
+                      _StatsRow(user: user),
+                      const SizedBox(height: 24),
+                      const Text('Buổi học sắp tới',
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 12),
+                      _UpcomingSessionsList(user: user),
+                      const SizedBox(height: 24),
+                      _LatestTestSession(user: user),
+                      const SizedBox(height: 24),
+                      _QuickActions(user: user),
+                    ])),
               ),
             ]),
           ),
@@ -299,7 +281,7 @@ class _DashAppBar extends ConsumerWidget {
         const SizedBox(width: 8),
         Container(
           padding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(
             color: user.role.color.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(10),
@@ -345,16 +327,16 @@ class _DashAppBar extends ConsumerWidget {
             child: CircleAvatar(
               radius: 17,
               backgroundColor:
-                  user.role.color.withValues(alpha: 0.15),
+              user.role.color.withValues(alpha: 0.15),
               backgroundImage: user.photoUrl != null
                   ? NetworkImage(user.photoUrl!)
                   : null,
               child: user.photoUrl == null
                   ? Text(user.initials,
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: user.role.color))
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: user.role.color))
                   : null,
             ),
           ),
@@ -420,7 +402,9 @@ class _NotificationsSheet extends ConsumerWidget {
                     fontSize: 18, fontWeight: FontWeight.w700)),
             const Spacer(),
             TextButton(
-              onPressed: () => _markAllRead(ref),
+              onPressed: () => ref
+                  .read(markNotificationsReadProvider)
+                  .markAll(user.id),
               child: const Text('Đọc tất cả',
                   style: TextStyle(
                       fontSize: 12, color: AppColors.primary)),
@@ -431,13 +415,12 @@ class _NotificationsSheet extends ConsumerWidget {
         Expanded(
           child: notifsAsync.when(
             loading: () =>
-                const Center(child: CircularProgressIndicator()),
+            const Center(child: CircularProgressIndicator()),
             error: (e, _) =>
                 Center(child: Text('Lỗi: $e')),
             data: (all) {
               final filtered = all.where((n) {
-                final type = n['type'] as String? ?? '';
-                final key  = _typeToKey[type];
+                final key = _typeToKey[n.type];
                 if (key == null) return true;
                 return prefs[key] ?? true;
               }).toList();
@@ -447,13 +430,13 @@ class _NotificationsSheet extends ConsumerWidget {
                   child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                    const Icon(Icons.notifications_off_outlined,
-                        size: 48, color: AppColors.textSub),
-                    const SizedBox(height: 12),
-                    const Text('Không có thông báo nào',
-                        style:
+                        const Icon(Icons.notifications_off_outlined,
+                            size: 48, color: AppColors.textSub),
+                        const SizedBox(height: 12),
+                        const Text('Không có thông báo nào',
+                            style:
                             TextStyle(color: AppColors.textSub)),
-                  ]),
+                      ]),
                 );
               }
 
@@ -462,7 +445,7 @@ class _NotificationsSheet extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 itemCount: filtered.length,
                 separatorBuilder: (_, __) =>
-                    const Divider(height: 1, indent: 68),
+                const Divider(height: 1, indent: 68),
                 itemBuilder: (_, i) =>
                     _NotifTile(notif: filtered[i], ref: ref),
               );
@@ -472,124 +455,102 @@ class _NotificationsSheet extends ConsumerWidget {
       ]),
     );
   }
-
-  void _markAllRead(WidgetRef ref) {
-    final db    = ref.read(firebaseFirestoreProvider);
-    final async = ref.read(userNotificationsProvider);
-    final all   = async.asData?.value ?? [];
-    final batch = db.batch();
-    for (final n in all.where((n) => n['read'] != true)) {
-      batch.update(
-          db
-              .collection(FirestorePaths.notifications)
-              .doc(n['id'] as String),
-          {'read': true});
-    }
-    batch.commit();
-  }
 }
 
 class _NotifTile extends StatelessWidget {
   const _NotifTile({required this.notif, required this.ref});
-  final Map<String, dynamic> notif;
+  final NotificationEntity notif;
   final WidgetRef ref;
 
   @override
   Widget build(BuildContext context) {
-    final title  = notif['title']  as String? ?? '';
-    final body   = notif['body']   as String? ?? '';
-    final read   = notif['read']   as bool?   ?? false;
-    final ts     = notif['createdAt'];
-    final date   = ts is Timestamp
-        ? DateFormat('HH:mm  dd/MM').format(ts.toDate())
+    final date   = notif.createdAt != null
+        ? DateFormat('HH:mm  dd/MM').format(notif.createdAt!)
         : '';
-    final type   = notif['type'] as String? ?? '';
-    final icon   = _iconFor(type);
-    final color  = _colorFor(type);
+    final icon   = _iconFor(notif.type);
+    final color  = _colorFor(notif.type);
 
     return InkWell(
       onTap: () {
-        if (!read) {
+        if (!notif.read) {
           ref
-              .read(firebaseFirestoreProvider)
-              .collection(FirestorePaths.notifications)
-              .doc(notif['id'] as String)
-              .update({'read': true});
+              .read(markNotificationsReadProvider)
+              .markOne(notif.id);
         }
       },
       child: Container(
-        color: read
+        color: notif.read
             ? Colors.transparent
             : AppColors.primary.withValues(alpha: 0.05),
         padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-          Container(
-            width: 40, height: 40,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 20, color: color),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-              Row(children: [
-                Expanded(
-                  child: Text(title,
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: read
-                              ? FontWeight.w500
-                              : FontWeight.w700)),
+              Container(
+                width: 40, height: 40,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                if (!read)
-                  Container(
-                    width: 8, height: 8,
-                    decoration: const BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle),
-                  ),
-              ]),
-              if (body.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(body,
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.textSub),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis),
-              ],
-              const SizedBox(height: 4),
-              Text(date,
-                  style: const TextStyle(
-                      fontSize: 11, color: AppColors.textSub)),
+                child: Icon(icon, size: 20, color: color),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Expanded(
+                          child: Text(notif.title,
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: notif.read
+                                      ? FontWeight.w500
+                                      : FontWeight.w700)),
+                        ),
+                        if (!notif.read)
+                          Container(
+                            width: 8, height: 8,
+                            decoration: const BoxDecoration(
+                                color: AppColors.primary,
+                                shape: BoxShape.circle),
+                          ),
+                      ]),
+                      if (notif.body.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(notif.body,
+                            style: const TextStyle(
+                                fontSize: 12, color: AppColors.textSub),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis),
+                      ],
+                      const SizedBox(height: 4),
+                      Text(date,
+                          style: const TextStyle(
+                              fontSize: 11, color: AppColors.textSub)),
+                    ]),
+              ),
             ]),
-          ),
-        ]),
       ),
     );
   }
 
   IconData _iconFor(String type) => switch (type) {
-        'accountActivated' => Icons.verified_user_outlined,
-        'courseApproved'   => Icons.school_outlined,
-        'classReminder'    => Icons.alarm_outlined,
-        'studentAbsent'    => Icons.person_off_outlined,
-        'newEnrollment'    => Icons.person_add_outlined,
-        'paymentReceived'  => Icons.payments_outlined,
-        _                  => Icons.notifications_outlined,
-      };
+    'accountActivated' => Icons.verified_user_outlined,
+    'courseApproved'   => Icons.school_outlined,
+    'classReminder'    => Icons.alarm_outlined,
+    'studentAbsent'    => Icons.person_off_outlined,
+    'newEnrollment'    => Icons.person_add_outlined,
+    'paymentReceived'  => Icons.payments_outlined,
+    _                  => Icons.notifications_outlined,
+  };
 
   Color _colorFor(String type) => switch (type) {
-        'paymentReceived'  => AppColors.success,
-        'classReminder'    => AppColors.warning,
-        'accountActivated' => AppColors.info,
-        _                  => AppColors.primary,
-      };
+    'paymentReceived'  => AppColors.success,
+    'classReminder'    => AppColors.warning,
+    'accountActivated' => AppColors.info,
+    _                  => AppColors.primary,
+  };
 }
 
 // ── Greeting card ─────────────────────────────────────────────
@@ -603,10 +564,10 @@ class _GreetingCard extends StatelessWidget {
     final greeting = hour < 12
         ? 'Chào buổi sáng'
         : hour < 18
-            ? 'Chào buổi chiều'
-            : 'Chào buổi tối';
+        ? 'Chào buổi chiều'
+        : 'Chào buổi tối';
     final emoji =
-        hour < 12 ? '🌤️' : hour < 18 ? '☀️' : '🌙';
+    hour < 12 ? '🌤️' : hour < 18 ? '☀️' : '🌙';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -626,18 +587,18 @@ class _GreetingCard extends StatelessWidget {
           child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-            Text('$greeting $emoji',
-                style: const TextStyle(
-                    fontSize: 13, color: Colors.white70)),
-            const SizedBox(height: 4),
-            Text(user.displayName,
-                style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis),
-          ]),
+                Text('$greeting $emoji',
+                    style: const TextStyle(
+                        fontSize: 13, color: Colors.white70)),
+                const SizedBox(height: 4),
+                Text(user.displayName,
+                    style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+              ]),
         ),
         const Text('🎓', style: TextStyle(fontSize: 40)),
       ]),
@@ -681,31 +642,31 @@ class _StatsRow extends ConsumerWidget {
         return Row(
           children: items
               .map((s) => Expanded(
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 10),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: s.color.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                            color: s.color.withValues(alpha: 0.2)),
-                      ),
-                      child: Column(children: [
-                        Icon(s.icon, color: s.color, size: 22),
-                        const SizedBox(height: 6),
-                        Text(s.value,
-                            style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                color: s.color)),
-                        Text(s.label,
-                            style: const TextStyle(
-                                fontSize: 10,
-                                color: AppColors.textSub),
-                            textAlign: TextAlign.center),
-                      ]),
-                    ),
-                  ))
+            child: Container(
+              margin: const EdgeInsets.only(right: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: s.color.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                    color: s.color.withValues(alpha: 0.2)),
+              ),
+              child: Column(children: [
+                Icon(s.icon, color: s.color, size: 22),
+                const SizedBox(height: 6),
+                Text(s.value,
+                    style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: s.color)),
+                Text(s.label,
+                    style: const TextStyle(
+                        fontSize: 10,
+                        color: AppColors.textSub),
+                    textAlign: TextAlign.center),
+              ]),
+            ),
+          ))
               .toList(),
         );
       },
@@ -756,7 +717,7 @@ class _UpcomingSessionsList extends ConsumerWidget {
         return Column(
           children: sessions
               .map((s) =>
-                  _SessionCard(session: s, isTeacher: user.isTeacher))
+              _SessionCard(session: s, isTeacher: user.isTeacher))
               .toList(),
         );
       },
@@ -904,8 +865,8 @@ class _SessionCard extends StatelessWidget {
                           color: isLive
                               ? AppColors.error
                               : hasStarted
-                                  ? AppColors.warning
-                                  : AppColors.textSub),
+                              ? AppColors.warning
+                              : AppColors.textSub),
                     ),
                     const Spacer(),
                     const Text('Chi tiết →',
@@ -974,31 +935,31 @@ class _QuickActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = user.isTeacher
         ? <_QAItem>[
-            _QAItem(Icons.menu_book_outlined, 'Khoá học',
-                AppColors.success,
-                () => context.go(AppRoutes.teacherCourses)),
-            _QAItem(Icons.history_outlined, 'Lịch sử dạy',
-                AppColors.info, () => context.go(AppRoutes.history)),
-            _QAItem(Icons.person_outline, 'Hồ sơ',
-                AppColors.secondary,
-                () => context.go(AppRoutes.profile)),
-            _QAItem(Icons.settings_outlined, 'Cài đặt',
-                AppColors.textSecondary,
-                () => context.go(AppRoutes.settings)),
-          ]
+      _QAItem(Icons.menu_book_outlined, 'Khoá học',
+          AppColors.success,
+              () => context.go(AppRoutes.teacherCourses)),
+      _QAItem(Icons.history_outlined, 'Lịch sử dạy',
+          AppColors.info, () => context.go(AppRoutes.history)),
+      _QAItem(Icons.person_outline, 'Hồ sơ',
+          AppColors.secondary,
+              () => context.go(AppRoutes.profile)),
+      _QAItem(Icons.settings_outlined, 'Cài đặt',
+          AppColors.textSecondary,
+              () => context.go(AppRoutes.settings)),
+    ]
         : <_QAItem>[
-            _QAItem(Icons.explore_outlined, 'Tìm khoá học',
-                AppColors.success,
-                () => context.go(AppRoutes.courses)),
-            _QAItem(Icons.history_outlined, 'Lịch sử học',
-                AppColors.info, () => context.go(AppRoutes.history)),
-            _QAItem(Icons.person_outline, 'Hồ sơ',
-                AppColors.secondary,
-                () => context.go(AppRoutes.profile)),
-            _QAItem(Icons.settings_outlined, 'Cài đặt',
-                AppColors.textSecondary,
-                () => context.go(AppRoutes.settings)),
-          ];
+      _QAItem(Icons.explore_outlined, 'Tìm khoá học',
+          AppColors.success,
+              () => context.go(AppRoutes.courses)),
+      _QAItem(Icons.history_outlined, 'Lịch sử học',
+          AppColors.info, () => context.go(AppRoutes.history)),
+      _QAItem(Icons.person_outline, 'Hồ sơ',
+          AppColors.secondary,
+              () => context.go(AppRoutes.profile)),
+      _QAItem(Icons.settings_outlined, 'Cài đặt',
+          AppColors.textSecondary,
+              () => context.go(AppRoutes.settings)),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1015,26 +976,26 @@ class _QuickActions extends StatelessWidget {
           mainAxisSpacing: 10,
           children: items
               .map((item) => GestureDetector(
-                    onTap: item.onTap,
-                    child: Column(children: [
-                      Container(
-                        width: 52, height: 52,
-                        decoration: BoxDecoration(
-                          color: item.color.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(item.icon,
-                            color: item.color, size: 24),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(item.label,
-                          style: const TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textSecondary),
-                          textAlign: TextAlign.center,
-                          maxLines: 2),
-                    ]),
-                  ))
+            onTap: item.onTap,
+            child: Column(children: [
+              Container(
+                width: 52, height: 52,
+                decoration: BoxDecoration(
+                  color: item.color.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(item.icon,
+                    color: item.color, size: 24),
+              ),
+              const SizedBox(height: 6),
+              Text(item.label,
+                  style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary),
+                  textAlign: TextAlign.center,
+                  maxLines: 2),
+            ]),
+          ))
               .toList(),
         ),
       ],

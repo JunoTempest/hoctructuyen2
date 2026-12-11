@@ -9,7 +9,6 @@ import '../../../../core/constants/app_enums.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../auth/domain/entities/user_entity.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../providers/profile_provider.dart';
 import 'edit_profile_screen.dart';
 
 // Helper tránh dùng extension trên dynamic
@@ -240,6 +239,7 @@ class _ThemeTile extends ConsumerWidget {
     );
   }
 }
+
 
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({required this.title});

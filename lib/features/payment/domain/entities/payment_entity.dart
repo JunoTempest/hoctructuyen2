@@ -1,8 +1,5 @@
-// lib/features/payment/domain/entities/payment_entity.dart
-
 import '../../../../core/constants/app_enums.dart';
 
-/// Lịch sử thanh toán của học sinh khi mua khóa học
 class PaymentEntity {
   const PaymentEntity({
     required this.paymentId,
@@ -28,8 +25,8 @@ class PaymentEntity {
   final DateTime createdAt;
   final String? courseTitle;
   final String? studentName;
-  final String? vnpayTxnRef;        // mã tham chiếu VNPay
-  final String? vnpayTransactionNo; // mã giao dịch VNPay
+  final String? vnpayTxnRef;
+  final String? vnpayTransactionNo;
   final DateTime? paidAt;
 
   bool get isPaid => status == PaymentStatus.completed;

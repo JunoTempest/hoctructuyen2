@@ -1,18 +1,8 @@
-// lib/features/sessions/presentation/views/session_detail_screen.dart
-//
-// Trang chi tiết 1 buổi học:
-//   - Thông tin buổi học (tiêu đề, thời gian, trạng thái, giáo viên/học sinh)
-//   - Nút vào lớp (nếu đang trong thời gian cho phép)
-//   - Tài liệu buổi học (realtime stream)
-//   - GV: thêm/xoá tài liệu, sửa tiêu đề, thêm nhận xét
-//   - HS: chỉ xem tài liệu
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -21,7 +11,6 @@ import '../../../../core/constants/firestore_paths.dart';
 import '../../../../core/di/firebase_providers.dart';
 import '../../../auth/domain/entities/user_entity.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
-import '../providers/session_detail_provider.dart';
 import 'widgets/add_document_sheet.dart';
 import 'widgets/document_list.dart';
 import 'widgets/edit_note_sheet.dart';

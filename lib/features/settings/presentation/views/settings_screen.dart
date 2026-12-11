@@ -1,15 +1,15 @@
-// lib/features/settings/presentation/views/settings_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../../app/router/app_router.dart';
 import '../../../../../app/theme/app_theme.dart';
 import '../../../../../app/theme/theme_provider.dart';
 import '../../../../../core/constants/app_enums.dart';
-import '../../../../../features/auth/domain/entities/user_entity.dart';
 import '../../../../../features/auth/presentation/providers/auth_provider.dart';
 import '../../../../../features/profile/presentation/views/edit_profile_screen.dart';
+import '../../../auth/domain/entities/user_entity.dart';
 import '../widgets/change_password_sheet.dart';
 import '../widgets/payment_info_sheet.dart';
 import 'notification_settings_screen.dart';
@@ -26,27 +26,32 @@ class SettingsScreen extends ConsumerWidget {
           body: Center(child: CircularProgressIndicator()));
     }
 
+    final payment = user.payment;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Cài đặt & Hồ sơ')),
       body: ListView(children: [
-        // Avatar + tên + email + vai trò
         _ProfileCard(user: user),
         const SizedBox(height: 8),
 
-        // Giao diện
         const _SectionLabel('Giao diện'),
         _GroupCard(children: [_ThemeTile()]),
         const SizedBox(height: 8),
 
-        // Tài khoản
         const _SectionLabel('Tài khoản'),
         _GroupCard(children: [
           _NavTile(
             icon: Icons.person_outline,
             title: 'Chỉnh sửa hồ sơ',
-            onTap: () => Navigator.push(context,
-                MaterialPageRoute(
-                    builder: (_) => const EditProfileScreen())),
+            onTap: () => showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              useSafeArea: true,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              builder: (_) => const EditProfileScreen(),
+            ),
           ),
           const _ItemDivider(),
           _NavTile(
@@ -71,7 +76,6 @@ class SettingsScreen extends ConsumerWidget {
         ]),
         const SizedBox(height: 8),
 
-        // Thanh toán — học sinh
         if (user.isStudent) ...[
           const _SectionLabel('Thanh toán'),
           _GroupCard(children: [
@@ -85,21 +89,20 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 8),
         ],
 
-        // Thanh toán — chỉ giáo viên
         if (user.isTeacher) ...[
           const _SectionLabel('Thanh toán'),
           _GroupCard(children: [
             _NavTile(
               icon: Icons.account_balance_outlined,
               title: 'Tài khoản ngân hàng',
-              subtitle: user.bankAccountNumber != null
-                  ? '${user.bankName ?? ""} • ${user.bankAccountNumber}'
+              subtitle: payment?.bankAccountNumber != null
+                  ? '${payment?.bankName ?? ""} • ${payment?.bankAccountNumber}'
                   : 'Chưa thiết lập',
               onTap: () => showModalBottomSheet(
                 context: context,
                 isScrollControlled: true,
                 useSafeArea: true,
-                builder: (_) => PaymentInfoSheet(user: user),
+                builder: (_) => PaymentInfoSheet(user: user, payment: payment),
               ),
             ),
             const _ItemDivider(),
@@ -113,7 +116,6 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 8),
         ],
 
-        // Admin tools
         if (user.isAdmin) ...[
           const _SectionLabel('Quản trị'),
           _GroupCard(children: [
@@ -132,14 +134,13 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 8),
         ],
 
-        // Hỗ trợ
         const _SectionLabel('Hỗ trợ'),
         _GroupCard(children: [
           _NavTile(
             icon: Icons.bug_report_outlined,
             title: 'Báo cáo lỗi',
             subtitle: 'Gửi phản hồi tới quản trị viên',
-            onTap: () {}, // TODO
+            onTap: () => _showBugReportSheet(context, user),
           ),
           const _ItemDivider(),
           const _NavTile(
@@ -151,7 +152,6 @@ class SettingsScreen extends ConsumerWidget {
         ]),
         const SizedBox(height: 24),
 
-        // Đăng xuất
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: OutlinedButton.icon(
@@ -168,6 +168,87 @@ class SettingsScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 32),
       ]),
+    );
+  }
+
+  void _showBugReportSheet(BuildContext context, UserEntity user) {
+    final controller = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          left: 20, right: 20, top: 24,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Báo cáo lỗi',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            const Text('Mô tả lỗi bạn gặp phải, admin sẽ xem xét sớm.',
+                style: TextStyle(fontSize: 13, color: AppColors.textSub)),
+            const SizedBox(height: 16),
+            TextField(
+              controller: controller,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                hintText: 'Ví dụ: Khi bấm vào khóa học, app bị tắt...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () async {
+                  final text = controller.text.trim();
+                  if (text.isEmpty) return;
+                  try {
+                    await FirebaseFirestore.instance
+                        .collection('bug_reports')
+                        .add({
+                      'userId':      user.id,
+                      'userEmail':   user.email,
+                      'userName':    user.displayName,
+                      'role':        user.role.name,
+                      'message':     text,
+                      'createdAt':   FieldValue.serverTimestamp(),
+                      'status':      'open',
+                    });
+                    if (ctx.mounted) {
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Đã gửi báo cáo lỗi. Cảm ơn bạn!'),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (ctx.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Gửi thất bại: $e'),
+                          behavior: SnackBarBehavior.floating,
+                          backgroundColor: AppColors.error,
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: const Text('Gửi báo cáo'),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -209,8 +290,15 @@ class _ProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = user.role.color;
     return GestureDetector(
-      onTap: () => Navigator.push(context,
-          MaterialPageRoute(builder: (_) => const EditProfileScreen())),
+      onTap: () => showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        builder: (_) => const EditProfileScreen(),
+      ),
       child: Container(
         margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         padding: const EdgeInsets.all(16),
@@ -227,8 +315,8 @@ class _ProfileCard extends StatelessWidget {
                   ? NetworkImage(user.photoUrl!) : null,
               child: user.photoUrl == null
                   ? Text(user.initials,
-                      style: TextStyle(fontSize: 20,
-                          fontWeight: FontWeight.w800, color: color))
+                  style: TextStyle(fontSize: 20,
+                      fontWeight: FontWeight.w800, color: color))
                   : null,
             ),
             Positioned(
@@ -295,11 +383,10 @@ class _ThemeTile extends ConsumerWidget {
         mode == ThemeMode.dark
             ? Icons.dark_mode
             : mode == ThemeMode.light
-                ? Icons.light_mode_outlined
-                : Icons.brightness_auto,
+            ? Icons.light_mode_outlined
+            : Icons.brightness_auto,
         size: 20,
       ),
-      title: const Text('Chế độ giao diện'),
       trailing: SegmentedButton<ThemeMode>(
         style: const ButtonStyle(
             visualDensity: VisualDensity(horizontal: -3, vertical: -2)),
@@ -376,16 +463,16 @@ class _NavTile extends StatelessWidget {
     title: Text(title, style: const TextStyle(fontSize: 14)),
     subtitle: subtitle != null
         ? Text(subtitle!,
-            style: const TextStyle(
-                fontSize: 12, color: AppColors.textSub))
+        style: const TextStyle(
+            fontSize: 12, color: AppColors.textSub))
         : null,
     trailing: trailing ??
         (onTap != null
             ? const Icon(Icons.chevron_right,
-                size: 18, color: AppColors.textSub)
+            size: 18, color: AppColors.textSub)
             : null),
     contentPadding:
-        const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+    const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
     minLeadingWidth: 20,
   );
 }

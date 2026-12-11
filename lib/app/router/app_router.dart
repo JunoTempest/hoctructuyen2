@@ -1,33 +1,15 @@
-// PATCH: lib/app/router/app_router.dart
-//
-// Thêm 2 dòng vào abstract class AppRoutes:
-//   static const sessionDetail = '/session/:sessionId';
-//   static String sessionDetailPath(String id) => '/session/$id';
-//
-// Thêm 1 GoRoute vào ShellRoute.routes:
-//   GoRoute(
-//     path: AppRoutes.sessionDetail,
-//     builder: (_, s) => SessionDetailScreen(
-//       sessionId: s.pathParameters['sessionId']!,
-//     ),
-//   ),
-//
-// ─────────────────────────────────────────────────────────────
-// File đầy đủ sau khi patch:
-
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/constants/app_enums.dart';
-import '../../core/di/firebase_providers.dart';
 import '../../features/auth/domain/entities/user_entity.dart';
 import '../../features/auth/presentation/providers/auth_provider.dart';
+import '../../features/auth/presentation/views/forgot_pass_screen.dart';
 import '../../features/auth/presentation/views/login_screen.dart';
 import '../../features/auth/presentation/views/register_screen.dart';
 import '../../features/auth/presentation/views/splash_screen.dart';
+import '../../features/auth/presentation/views/teacher_pending_screen.dart';
 import '../../features/ai_tutor/presentation/views/ai_tutor_screen.dart';
 import '../../features/chat/presentation/views/chat_screen.dart';
 import '../../features/classroom/presentation/views/classroom_screen.dart';
@@ -40,7 +22,7 @@ import '../../features/dashboard/presentation/views/dashboard_screen.dart';
 import '../../features/history/presentation/views/history_screen.dart';
 import '../../features/profile/presentation/views/edit_profile_screen.dart';
 import '../../features/profile/presentation/views/profile_screen.dart';
-import '../../features/sessions/presentation/views/session_detail_screen.dart'; // NEW
+import '../../features/sessions/presentation/views/session_detail_screen.dart';
 import '../../features/settings/presentation/views/settings_screen.dart';
 import '../../features/payment/presentation/views/payment_screen.dart';
 import '../../features/payment/presentation/views/student_payment_history_screen.dart';
@@ -71,13 +53,13 @@ abstract class AppRoutes {
   static const classroom       = '/classroom/:sessionId';
   static const chat            = '/chat/:chatId';
   static const aiTutor         = '/ai-tutor';
-  static const sessionDetail   = '/session/:sessionId'; // NEW
+  static const sessionDetail   = '/session/:sessionId';
 
   static String courseDetailPath(String id)    => '/courses/$id';
   static String courseSessionsPath(String id)  => '/course-sessions/$id';
   static String classroomPath(String id)       => '/classroom/$id';
   static String chatPath(String id)            => '/chat/$id';
-  static String sessionDetailPath(String id)   => '/session/$id'; // NEW
+  static String sessionDetailPath(String id)   => '/session/$id';
   static const paymentHistory      = '/payment-history';
   static const teacherPayout       = '/teacher-payout';
   static const adminPayout         = '/admin/payout';
@@ -229,8 +211,6 @@ GoRouter appRouter(Ref ref) {
               builder: (_, __) => const AdminPayoutScreen()),
           GoRoute(path: AppRoutes.adminCourseApproval,
               builder: (_, __) => const AdminCourseApprovalScreen()),
-
-          // ── NEW: Session detail ─────────────────────────
           GoRoute(
             path: AppRoutes.aiTutor,
           builder: (_, __) => const AiTutorScreen(),
@@ -248,136 +228,4 @@ GoRouter appRouter(Ref ref) {
       body: Center(child: Text('Lỗi điều hướng: ${state.error}')),
     ),
   );
-}
-
-// ── Forgot password screen ────────────────────────────────────
-class ForgotPasswordScreen extends ConsumerStatefulWidget {
-  const ForgotPasswordScreen({super.key});
-  @override
-  ConsumerState<ForgotPasswordScreen> createState() =>
-      _ForgotPasswordScreenState();
-}
-
-class _ForgotPasswordScreenState
-    extends ConsumerState<ForgotPasswordScreen> {
-  final _emailCtrl = TextEditingController();
-  bool _sent       = false;
-  bool _loading    = false;
-
-  @override
-  void dispose() { _emailCtrl.dispose(); super.dispose(); }
-
-  Future<void> _send() async {
-    final email = _emailCtrl.text.trim();
-    if (email.isEmpty || !email.contains('@')) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Vui lòng nhập email hợp lệ')));
-      return;
-    }
-    setState(() => _loading = true);
-    try {
-      await ref.read(firebaseAuthProvider).sendPasswordResetEmail(email: email);
-      setState(() => _sent = true);
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Lỗi: $e')));
-    } finally {
-      setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Quên mật khẩu')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: _sent ? _buildSentView() : _buildForm(),
-      ),
-    );
-  }
-
-  Widget _buildForm() => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const Text(
-        'Nhập email của bạn, chúng tôi sẽ gửi link đặt lại mật khẩu.',
-        style: TextStyle(color: Color(0xFF64748B)),
-      ),
-      const SizedBox(height: 20),
-      TextFormField(
-        controller:   _emailCtrl,
-        keyboardType: TextInputType.emailAddress,
-        decoration:   const InputDecoration(
-          labelText:  'Email',
-          prefixIcon: Icon(Icons.email_outlined),
-        ),
-      ),
-      const SizedBox(height: 20),
-      SizedBox(
-        width: double.infinity, height: 50,
-        child: ElevatedButton(
-          onPressed: _loading ? null : _send,
-          child: _loading
-              ? const SizedBox(width: 22, height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2,
-                      color: Colors.white))
-              : const Text('Gửi link đặt lại mật khẩu'),
-        ),
-      ),
-    ],
-  );
-
-  Widget _buildSentView() => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      const Icon(Icons.mark_email_read_outlined,
-          size: 64, color: Color(0xFF16A34A)),
-      const SizedBox(height: 16),
-      const Text('Đã gửi!',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 8),
-      Text(
-        'Kiểm tra email ${_emailCtrl.text} để đặt lại mật khẩu.\nKiểm tra cả hộp thư spam.',
-        textAlign: TextAlign.center,
-        style: const TextStyle(color: Color(0xFF64748B)),
-      ),
-      const SizedBox(height: 24),
-      OutlinedButton(
-        onPressed: () => context.go(AppRoutes.login),
-        child: const Text('Quay lại đăng nhập'),
-      ),
-    ],
-  );
-}
-
-// ── Teacher pending screen ────────────────────────────────────
-class TeacherPendingScreen extends StatelessWidget {
-  const TeacherPendingScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.hourglass_top_outlined,
-                size: 72, color: Color(0xFFF59E0B)),
-            const SizedBox(height: 20),
-            const Text('Đang chờ duyệt',
-                style: TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            const Text(
-              'Hồ sơ giáo viên của bạn đang được xem xét.\nBạn sẽ nhận được thông báo khi được duyệt.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFF64748B), height: 1.5),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
 }

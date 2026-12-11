@@ -1,4 +1,3 @@
-// lib/features/auth/presentation/views/splash_screen.dart
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 

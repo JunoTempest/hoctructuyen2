@@ -35,7 +35,17 @@ class CreateCourseUseCase {
     if (title.trim().isEmpty)     throw ArgumentError('Tên khóa học không được trống');
     if (totalSessions < 1)        throw ArgumentError('Phải có ít nhất 1 buổi');
     if (scheduleEntries.isEmpty)  throw ArgumentError('Phải chọn ít nhất 1 ngày học');
-    if (startDate.isBefore(DateTime.now())) throw ArgumentError('Ngày bắt đầu phải trong tương lai');
+    // So sánh theo NGÀY (bỏ giờ/phút/giây) — startDate từ date picker luôn
+    // là 00:00:00 của ngày được chọn, còn DateTime.now() có giờ hiện tại.
+    // Nếu so trực tiếp, chọn đúng HÔM NAY cũng bị tính là "quá khứ" vì
+    // 00:00:00 luôn nhỏ hơn giờ hiện tại trong ngày. Chỉ cấm từ hôm qua
+    // trở về trước, cho phép bắt đầu từ chính ngày tạo khóa.
+    final today = DateTime.now();
+    final todayMidnight = DateTime(today.year, today.month, today.day);
+    final startDateOnly = DateTime(startDate.year, startDate.month, startDate.day);
+    if (startDateOnly.isBefore(todayMidnight)) {
+      throw ArgumentError('Ngày bắt đầu không được ở trong quá khứ');
+    }
 
     return _repo.createCourse(
       teacherId: teacherId, title: title.trim(),
@@ -55,10 +65,14 @@ class EnrollCourseUseCase {
     required String studentId,
     required String courseId,
   }) async {
+    // Kiểm tra sớm để báo lỗi thân thiện ngay tại UI; việc chặn THẬT SỰ
+    // (chống race condition) nằm trong transaction của enrollCourse ở
+    // repository — nơi này chỉ là một lớp kiểm tra phụ, không phải nguồn
+    // chân lý duy nhất.
     final existing = await _repo.getMyEnrollment(
         studentId: studentId, courseId: courseId);
-    if (existing != null && !existing.isCancelled) {
-      throw Exception('Bạn đã đăng ký khóa học này rồi');
+    if (existing != null && (existing.isConfirmed || existing.isCompleted)) {
+      throw Exception('Bạn đã đăng ký và thanh toán khóa học này rồi');
     }
     return _repo.enrollCourse(studentId: studentId, courseId: courseId);
   }

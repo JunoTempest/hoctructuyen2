@@ -10,7 +10,6 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../core/constants/app_enums.dart';
 import '../../domain/entities/course_entity.dart';
 import '../../domain/entities/course_schedule_entity.dart';
-import '../../domain/entities/enrollment_entity.dart';
 import '../providers/course_provider.dart';
 
 class TeacherCoursesScreen extends ConsumerStatefulWidget {
@@ -26,7 +25,7 @@ class _State extends ConsumerState<TeacherCoursesScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 3, vsync: this);
+    _tabs = TabController(length: 2, vsync: this);
   }
   @override
   void dispose() { _tabs.dispose(); super.dispose(); }
@@ -37,13 +36,13 @@ class _State extends ConsumerState<TeacherCoursesScreen>
       switch (next) {
         case CourseCreateSuccess(:final c):
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('✅ Đã tạo khóa "${c.title}" — chờ Admin duyệt'),
-            backgroundColor: AppColors.success, behavior: SnackBarBehavior.floating));
+              content: Text('✅ Đã tạo khóa "${c.title}" — chờ Admin duyệt'),
+              backgroundColor: AppColors.success, behavior: SnackBarBehavior.floating));
           ref.read(teacherCourseViewModelProvider.notifier).reset();
         case CourseActionError(:final message):
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(message), backgroundColor: AppColors.error,
-            behavior: SnackBarBehavior.floating));
+              content: Text(message), backgroundColor: AppColors.error,
+              behavior: SnackBarBehavior.floating));
           ref.read(teacherCourseViewModelProvider.notifier).reset();
         default: break;
       }
@@ -55,13 +54,11 @@ class _State extends ConsumerState<TeacherCoursesScreen>
         bottom: TabBar(controller: _tabs, tabs: const [
           Tab(text: 'Đang dạy'),
           Tab(text: 'Chờ duyệt'),
-          Tab(text: 'Đăng ký chờ'),
         ]),
       ),
       body: TabBarView(controller: _tabs, children: [
         _ActiveCoursesTab(onCreateTap: () => _showCreate(context)),
         _PendingCoursesTab(onCreateTap: () => _showCreate(context)),
-        const _EnrollmentsTab(),
       ]),
       // FAB tạo khoá học
       floatingActionButton: FloatingActionButton(
@@ -93,7 +90,7 @@ class _ActiveCoursesTab extends ConsumerWidget {
       error: (e, _) => Center(child: Text('Lỗi: $e')),
       data: (courses) {
         final active = courses.where((c) =>
-            c.status == CourseStatus.open ||
+        c.status == CourseStatus.open ||
             c.status == CourseStatus.full).toList();
         if (active.isEmpty) return _Empty(
           icon: Icons.menu_book_outlined,
@@ -129,7 +126,7 @@ class _PendingCoursesTab extends ConsumerWidget {
       error: (e, _) => Center(child: Text('Lỗi: $e')),
       data: (courses) {
         final pending = courses.where((c) =>
-            c.status == CourseStatus.pending ||
+        c.status == CourseStatus.pending ||
             c.status == CourseStatus.draft ||
             c.status == CourseStatus.rejected).toList();
         if (pending.isEmpty) return _Empty(
@@ -146,48 +143,6 @@ class _PendingCoursesTab extends ConsumerWidget {
             onTap: () => context.push(AppRoutes.courseDetailPath(pending[i].courseId)),
             showActions: true,
           ),
-        );
-      },
-    );
-  }
-}
-
-// ── Tab 3: Đăng ký chờ ───────────────────────────────────────
-class _EnrollmentsTab extends ConsumerWidget {
-  const _EnrollmentsTab();
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(teacherCoursesProvider);
-    return async.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Lỗi: $e')),
-      data: (courses) {
-        if (courses.isEmpty) return const _Empty(
-          icon: Icons.people_outline,
-          message: 'Chưa có học sinh đăng ký',
-        );
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: courses.map((course) {
-            final enrollAsync = ref.watch(courseEnrollmentsProvider(course.courseId));
-            return enrollAsync.when(
-              loading: () => const SizedBox.shrink(),
-              error:   (_, __) => const SizedBox.shrink(),
-              data:    (list) {
-                final pending = list.where((e) => e.isPending).toList();
-                if (pending.isEmpty) return const SizedBox.shrink();
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _CourseHeader(course: course, pendingCount: pending.length),
-                    const SizedBox(height: 8),
-                    ...pending.map((e) => _EnrollCard(enrollment: e, courseId: course.courseId)),
-                    const SizedBox(height: 16),
-                  ],
-                );
-              },
-            );
-          }).toList(),
         );
       },
     );
@@ -249,8 +204,8 @@ class _CourseCard extends ConsumerWidget {
               // Chờ duyệt: nút sửa/xoá
               if (showActions &&
                   (course.status == CourseStatus.pending ||
-                   course.status == CourseStatus.draft  ||
-                   course.status == CourseStatus.rejected)) ...[
+                      course.status == CourseStatus.draft  ||
+                      course.status == CourseStatus.rejected)) ...[
                 const SizedBox(height: 10),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
@@ -341,51 +296,6 @@ class _CourseCard extends ConsumerWidget {
 }
 
 // ── Enroll card ───────────────────────────────────────────────
-class _EnrollCard extends ConsumerWidget {
-  const _EnrollCard({required this.enrollment, required this.courseId});
-  final EnrollmentEntity enrollment;
-  final String courseId;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final df = DateFormat('dd/MM HH:mm');
-    final loading = ref.watch(teacherCourseViewModelProvider.select((s) => s is CourseLoading));
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(children: [
-        CircleAvatar(radius: 18, backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-            child: const Icon(Icons.person_outline, size: 18, color: AppColors.primary)),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(enrollment.studentName ?? 'Học sinh',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-          Text('Đăng ký: ${df.format(enrollment.createdAt)}',
-              style: const TextStyle(fontSize: 11, color: AppColors.textSub)),
-        ])),
-        const SizedBox(width: 8),
-        Row(children: [
-          _ActionBtn(label: 'Xác nhận', color: AppColors.success,
-            loading: loading,
-            onTap: () => ref.read(teacherCourseViewModelProvider.notifier)
-                .confirmEnrollment(enrollment.enrollmentId, courseId),
-          ),
-          const SizedBox(width: 6),
-          _ActionBtn(label: 'Từ chối', color: AppColors.error,
-            loading: loading,
-            onTap: () => ref.read(teacherCourseViewModelProvider.notifier)
-                .cancelEnrollment(enrollment.enrollmentId, courseId),
-          ),
-        ]),
-      ]),
-    );
-  }
-}
-
 // ── Create / Edit course sheet ────────────────────────────────
 class _CreateCourseSheet extends ConsumerStatefulWidget {
   const _CreateCourseSheet({this.existing});
@@ -718,11 +628,22 @@ class _CreateCourseSheetState extends ConsumerState<_CreateCourseSheet> {
               _Label('Ngày bắt đầu'),
               GestureDetector(
                 onTap: () async {
+                  // Chuẩn hoá về đầu ngày (00:00:00) khi so sánh — nếu dùng
+                  // thẳng DateTime.now() (có giờ/phút/giây hiện tại) làm
+                  // firstDate, showDatePicker sẽ coi NGAY CẢ HÔM NAY là
+                  // "trong quá khứ" so với initialDate đã lưu ở đầu ngày,
+                  // khiến không chọn lại được đúng ngày hôm nay. Vẫn cấm
+                  // chọn từ hôm qua trở về trước.
+                  final today = DateTime.now();
+                  final todayMidnight = DateTime(today.year, today.month, today.day);
+                  final initial = _startDate.isBefore(todayMidnight)
+                      ? todayMidnight
+                      : _startDate;
                   final d = await showDatePicker(
                     context: context,
-                    initialDate: _startDate,
-                    firstDate:   DateTime.now(),
-                    lastDate:    DateTime.now().add(const Duration(days: 365)),
+                    initialDate: initial,
+                    firstDate:   todayMidnight,
+                    lastDate:    todayMidnight.add(const Duration(days: 365)),
                   );
                   if (d != null) setState(() => _startDate = d);
                 },
@@ -813,13 +734,13 @@ class _CreateCourseSheetState extends ConsumerState<_CreateCourseSheet> {
                   onPressed: loading ? null : _submit,
                   child: loading
                       ? const SizedBox(width: 22, height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2,
-                              color: Colors.white))
+                      child: CircularProgressIndicator(strokeWidth: 2,
+                          color: Colors.white))
                       : Text(isEditing
-                          ? 'Lưu thay đổi'
-                          : 'Gửi đăng ký khóa học',
-                          style: const TextStyle(fontSize: 15,
-                              fontWeight: FontWeight.w700)),
+                      ? 'Lưu thay đổi'
+                      : 'Gửi đăng ký khóa học',
+                      style: const TextStyle(fontSize: 15,
+                          fontWeight: FontWeight.w700)),
                 ),
               ),
               const SizedBox(height: 8),
@@ -839,29 +760,6 @@ class _CreateCourseSheetState extends ConsumerState<_CreateCourseSheet> {
 }
 
 // ── Helpers ───────────────────────────────────────────────────
-class _CourseHeader extends StatelessWidget {
-  const _CourseHeader({required this.course, required this.pendingCount});
-  final CourseEntity course;
-  final int pendingCount;
-  @override
-  Widget build(BuildContext context) => Row(children: [
-    Container(width: 4, height: 20,
-        decoration: BoxDecoration(
-            color: AppColors.primary, borderRadius: BorderRadius.circular(2))),
-    const SizedBox(width: 8),
-    Expanded(child: Text(course.title, style: const TextStyle(
-        fontWeight: FontWeight.w700, fontSize: 14))),
-    Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-          color: AppColors.warning.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(20)),
-      child: Text('$pendingCount chờ', style: const TextStyle(
-          color: AppColors.warning, fontSize: 11, fontWeight: FontWeight.w700)),
-    ),
-  ]);
-}
-
 class _StatusBadge extends StatelessWidget {
   const _StatusBadge(this.status);
   final CourseStatus status;
@@ -879,32 +777,9 @@ class _StatusBadge extends StatelessWidget {
   }
 }
 
-class _ActionBtn extends StatelessWidget {
-  const _ActionBtn({
-    required this.label,
-    required this.color,
-    required this.loading,
-    required this.onTap,
-  });
-  final String label;
-  final Color color;
-  final bool loading;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => ElevatedButton(
-    onPressed: loading ? null : onTap,
-    style: ElevatedButton.styleFrom(
-        backgroundColor: color,
-        minimumSize: const Size(72, 34),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        textStyle: const TextStyle(fontSize: 12)),
-    child: Text(label),
-  );
-}
-
 class _Empty extends StatelessWidget {
   const _Empty({required this.icon, required this.message,
-      this.onAction, this.actionLabel});
+    this.onAction, this.actionLabel});
   final IconData icon;
   final String message;
   final VoidCallback? onAction;
@@ -943,7 +818,7 @@ class _Label extends StatelessWidget {
 
 class _Stepper extends StatelessWidget {
   const _Stepper({required this.value, required this.min,
-      required this.max, required this.onChanged});
+    required this.max, required this.onChanged});
   final int value, min, max;
   final ValueChanged<int> onChanged;
   @override

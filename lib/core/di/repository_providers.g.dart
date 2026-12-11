@@ -48,7 +48,7 @@ final class AuthRepositoryProvider
   }
 }
 
-String _$authRepositoryHash() => r'f628514fb6d06c2b1fea9a0a5e36f1f6c63acb18';
+String _$authRepositoryHash() => r'1cbb52d3e8a317583702956854d1f484905ce83d';
 
 @ProviderFor(courseRepository)
 const courseRepositoryProvider = CourseRepositoryProvider._();
@@ -90,4 +90,47 @@ final class CourseRepositoryProvider extends $FunctionalProvider<
   }
 }
 
-String _$courseRepositoryHash() => r'56e71a1073118fda904a6a88e855c7958dc5e10e';
+String _$courseRepositoryHash() => r'3a71446e90f4afbd902ff817b98b840200d0389f';
+
+@ProviderFor(paymentRepository)
+const paymentRepositoryProvider = PaymentRepositoryProvider._();
+
+final class PaymentRepositoryProvider extends $FunctionalProvider<
+    PaymentRepository,
+    PaymentRepository,
+    PaymentRepository> with $Provider<PaymentRepository> {
+  const PaymentRepositoryProvider._()
+      : super(
+          from: null,
+          argument: null,
+          retry: null,
+          name: r'paymentRepositoryProvider',
+          isAutoDispose: false,
+          dependencies: null,
+          $allTransitiveDependencies: null,
+        );
+
+  @override
+  String debugGetCreateSourceHash() => _$paymentRepositoryHash();
+
+  @$internal
+  @override
+  $ProviderElement<PaymentRepository> $createElement(
+          $ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  PaymentRepository create(Ref ref) {
+    return paymentRepository(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(PaymentRepository value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<PaymentRepository>(value),
+    );
+  }
+}
+
+String _$paymentRepositoryHash() => r'40255823f122af4a21f93ca23b29892e9a3c2072';

@@ -1,16 +1,13 @@
-// lib/features/classroom/presentation/views/classroom_screen.dart
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../../../../core/constants/app_constants.dart';
+import '../../../../core/services/ai_proxy.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../providers/classroom_provider.dart';
 import '../../../../core/di/firebase_providers.dart';
@@ -193,14 +190,10 @@ class _ClassroomScreenState extends ConsumerState<ClassroomScreen>
   Future<void> _callGemini(String q) async {
     setState(() => _aiLoading = true);
     try {
-      final res = await http.post(
-        Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${AppConstants.geminiApiKey}'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'contents': [{'parts': [{'text': 'Bạn là trợ giảng AI. Hướng dẫn từng bước, KHÔNG đưa đáp án thẳng. Câu hỏi: $q'}]}]}),
-      );
-      if (res.statusCode == 200 && mounted) {
-        final j = jsonDecode(res.body) as Map<String, dynamic>;
-        final answer = (j['candidates'] as List?)?.first['content']['parts'][0]['text'] as String? ?? 'Không có phản hồi';
+      final reply = await AiProxy.generateText(
+          'Bạn là trợ giảng AI. Hướng dẫn từng bước, KHÔNG đưa đáp án thẳng. Câu hỏi: $q');
+      if (mounted) {
+        final answer = reply ?? 'Không có phản hồi';
         // Write AI response to Firestore
         FirebaseFirestore.instance
             .collection('sessions')
@@ -1153,11 +1146,7 @@ class _ToolbarOverlayState extends State<_ToolbarOverlay> {
   @override
   Widget build(BuildContext context) {
     final screenW = MediaQuery.of(context).size.width;
-    // FIX: không giới hạn width — để SingleChildScrollView cuộn ngang tự do
-    // Toolbar có thể rộng hơn màn hình trên điện thoại nhỏ
     final panelW  = (screenW - 24).clamp(200.0, 600.0);
-
-    // Nút ⋮
     final btn = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => setState(() => _open = !_open),

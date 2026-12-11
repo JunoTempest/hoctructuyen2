@@ -1,10 +1,6 @@
-// lib/core/utils/agora_token_builder.dart
-// Pure Dart implementation of Agora RTC Token Builder (Token version 1)
-// Không cần package thêm, dùng dart:convert + dart:typed_data có sẵn trong Flutter
-
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:crypto/crypto.dart'; // flutter built-in via package:crypto
+import 'package:crypto/crypto.dart';
 
 class AgoraTokenBuilder {
   static const int _rolePublisher  = 1;
